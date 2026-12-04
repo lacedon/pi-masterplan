@@ -38,3 +38,9 @@ test("dialog tracker resets", () => {
   d.promptEnd("custom");
   assert.ok(!d.isOpen());
 });
+
+test("non-custom plus custom is open, not overlay", () => {
+  const d = new DialogTracker();
+  d.askUserStart(); d.promptStart("custom"); d.promptStart("select");
+  assert.ok(d.isOpen() && !d.isOverlay());
+});

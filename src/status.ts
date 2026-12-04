@@ -14,13 +14,12 @@ export class StatusTracker {
     this.since = now();
   }
 
-  agentStart(): void { this.running = true; this.touch(this.base()); }
-  agentEnd(): void { this.running = false; this.tools = []; this.touch(this.base()); }
-  toolStart(toolName: string): void { this.tools.push(toolName); this.touch(this.base()); }
+  agentStart(): void { this.running = true; }
+  agentEnd(): void { this.running = false; this.tools = []; }
+  toolStart(toolName: string): void { this.tools.push(toolName); }
   toolEnd(toolName: string): void {
     const i = this.tools.lastIndexOf(toolName);
     if (i >= 0) this.tools.splice(i, 1);
-    this.touch(this.base());
   }
 
   primary(dialogOpen: boolean): { kind: PrimaryKind; label: string; since: number } {

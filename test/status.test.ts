@@ -32,3 +32,12 @@ test("overlapping tools", () => {
   s.toolEnd("a");
   assert.equal(s.primary(false).label, "Thinking");
 });
+
+test("dialog since survives events while open", () => {
+  let t = 0;
+  const s = new StatusTracker(() => t);
+  s.agentStart();
+  t = 500; s.primary(true);
+  t = 600; s.toolStart("a"); s.toolEnd("a");
+  assert.equal(s.primary(true).since, 500);
+});
