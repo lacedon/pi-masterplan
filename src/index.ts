@@ -202,7 +202,7 @@ export default function (pi: ExtensionAPI): void {
       let result: ModalResult;
       try {
         result = await ctx.ui.custom<ModalResult>((tui, theme, keybindings, done) => new SessionsModal({
-          load: async (showArchived) => buildRows(await SessionManager.list(ctx.cwd), {
+          load: async (showArchived) => buildRows(await SessionManager.list(ctx.cwd, ctx.sessionManager.getSessionDir()), {
             currentId: ctx.sessionManager.getSessionId(), isArchived: (id) => s.archive.isArchived(id), showArchived, now: new Date(),
           }),
           archive: s.archive,
