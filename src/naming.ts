@@ -55,3 +55,30 @@ export async function nameSession(firstMessage: string, deps: NamingDeps, timeou
     // never throw into Pi
   }
 }
+
+const SYSTEM_PROMPT = "Summarize the user's request as one line, max 120 characters. Output only the line.";
+
+interface Registry {
+  find(provider: string, id: string): unknown;
+  complete(model: any, context: any, options?: any): Promise<{ content: { type: string; text?: string }[] }>;
+}
+
+/** Returns a summarizer for "provider/model-id", or undefined if unset/unresolvable. Never throws. */
+export function resolveSummarize(namingModel: string | undefined, registry: Registry): NamingDeps["summarize"] {
+  try {
+    const slash = namingModel?.indexOf("/") ?? -1;
+    if (!namingModel || slash <= 0) return undefined;
+    const model = registry.find(namingModel.slice(0, slash), namingModel.slice(slash + 1));
+    if (!model) return undefined;
+    return async (text, signal) => {
+      const msg = await registry.complete(
+        model,
+        { systemPrompt: SYSTEM_PROMPT, messages: [{ role: "user", content: text, timestamp: Date.now() }] },
+        { signal },
+      );
+      return msg.content.map((c) => (c.type === "text" ? (c.text ?? "") : "")).join("");
+    };
+  } catch {
+    return undefined;
+  }
+}

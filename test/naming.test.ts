@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideName, fallbackName, cleanModelOutput, nameSession } from "../src/naming.ts";
+import { resolveSummarize, decideName, fallbackName, cleanModelOutput, nameSession } from "../src/naming.ts";
 
 test("decideName", () => {
   assert.deepEqual(decideName("Fix login redirect"), { kind: "direct", name: "Fix login redirect" });
@@ -64,4 +64,18 @@ test("user name wins race", async () => {
     summarize: async () => { name = "Mine"; return "Model"; },
   });
   assert.deepEqual(set, []);
+});
+
+test("resolveSummarize", async () => {
+  const find = () => { throw new Error("x"); };
+  assert.equal(resolveSummarize("a/b", { find, complete: async () => ({ content: [] }) }), undefined);
+  assert.equal(resolveSummarize(undefined, { find, complete: async () => ({ content: [] }) }), undefined);
+  assert.equal(resolveSummarize("a/b", { find: () => undefined, complete: async () => ({ content: [] }) }), undefined);
+  let seen: unknown[] = [];
+  const s = resolveSummarize("p/m/x", {
+    find: (...a: unknown[]) => (seen = a, {}),
+    complete: async () => ({ content: [{ type: "text", text: "hi" }, { type: "thinking" }] }),
+  })!;
+  assert.deepEqual(seen, ["p", "m/x"]);
+  assert.equal(await s("t", new AbortController().signal), "hi");
 });
