@@ -1,12 +1,15 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { SessionManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { MouseRegion, type KeyId, type TUI } from "@earendil-works/pi-tui";
-import { loadConfig, type CockpitConfig } from "./config.ts";
+import { ArchiveStore } from "./archive-store.ts";
+import { loadConfig, statePath, type CockpitConfig } from "./config.ts";
 import { DialogTracker } from "./dialogs.ts";
 import { DockReader } from "./dock.ts";
 import { nameSession, resolveSummarize } from "./naming.ts";
 import { planSummary, readPlan } from "./plan.ts";
+import { buildRows, deleteSessionFile } from "./sessions.ts";
 import { StatusTracker } from "./status.ts";
 import { BarComponent } from "./ui/bar.ts";
+import { SessionsModal, type ModalResult } from "./ui/sessions-modal.ts";
 import { countsText, type CockpitView } from "./ui/sections.ts";
 
 const WIDGET = "pi-sidebar-cockpit";
@@ -17,6 +20,7 @@ interface UiState {
   status: StatusTracker;
   dialogs: DialogTracker;
   dock: DockReader;
+  archive: ArchiveStore;
   bar?: BarComponent;
   tui?: TUI;
   timer?: ReturnType<typeof setInterval>;
@@ -35,7 +39,14 @@ export default function (pi: ExtensionAPI): void {
       // never throw into Pi
     }
   };
-  const openSessions = () => ui?.ctx.ui.notify("Sessions: coming soon", "info"); // Task 7 supplies the real handler
+  // switchSession only exists on command contexts, so shortcut/click dispatch the command.
+  const openSessions = () => {
+    try {
+      pi.sendUserMessage("/cockpit-sessions", { expandPromptTemplates: true });
+    } catch {
+      // never throw into Pi
+    }
+  };
 
   const view = (s: UiState): CockpitView => ({
     sessionName: pi.getSessionName() ?? "",
@@ -72,6 +83,33 @@ export default function (pi: ExtensionAPI): void {
   });
   pi.registerShortcut(keys.sessionsKey as KeyId, { description: "Open sessions", handler: openSessions });
 
+  pi.registerCommand("cockpit-sessions", {
+    description: "Open the sessions list",
+    handler: async (_args, ctx) => {
+      const s = ui;
+      if (!s || !(ctx.hasUI && ctx.mode === "tui")) return ctx.ui.notify("Sessions list needs the interactive UI", "warning");
+      s.dialogs.setOwnModalOpen(true);
+      let result: ModalResult;
+      try {
+        result = await ctx.ui.custom<ModalResult>((tui, theme, keybindings, done) => new SessionsModal({
+          load: async (showArchived) => buildRows(await SessionManager.list(ctx.cwd), {
+            currentId: ctx.sessionManager.getSessionId(), isArchived: (id) => s.archive.isArchived(id), showArchived, now: new Date(),
+          }),
+          archive: s.archive,
+          deleteFile: deleteSessionFile,
+          notify: (m) => ctx.ui.notify(m, "warning"),
+          done,
+          requestRender: () => tui.requestRender(),
+          theme,
+          keybindings,
+        }), { overlay: true, overlayOptions: { anchor: "center", width: "70%", minWidth: 50, maxHeight: "80%" } });
+      } finally {
+        s.dialogs.setOwnModalOpen(false);
+      }
+      if (result?.action === "switch") await ctx.switchSession(result.path); // ctx is stale afterwards
+    },
+  });
+
   pi.on("session_start", (_event, ctx) => {
     lastInput = undefined;
     named = false;
@@ -87,7 +125,8 @@ export default function (pi: ExtensionAPI): void {
     if (!(ctx.hasUI && ctx.mode === "tui")) return;
     try {
       for (const w of warnings) ctx.ui.notify(w, "warning");
-      const s: UiState = { config, ctx, status: new StatusTracker(), dialogs: new DialogTracker(), dock: new DockReader() };
+      const s: UiState = { config, ctx, status: new StatusTracker(), dialogs: new DialogTracker(), dock: new DockReader(), archive: new ArchiveStore(statePath()) };
+      if (s.archive.warning) ctx.ui.notify(s.archive.warning, "warning");
       ui = s;
       ctx.ui.setWidget(WIDGET, (tui, theme) => {
         s.tui = tui;
