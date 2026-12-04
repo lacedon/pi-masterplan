@@ -6,20 +6,33 @@ const MAX_EXTRA = 2;
 const FULL_BUTTON_MIN_WIDTH = 60;
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - visibleWidth(s)));
 
+export interface BarOptions {
+  sessionsKey: string;
+  onSessionsClick: () => void;
+  /** read per render so the state survives Pi re-invoking the widget factory */
+  expanded?: () => boolean;
+  /** true while the sidebar is active and visible at the current width */
+  hidden?: () => boolean;
+}
+
 export class BarComponent implements Component {
-  expanded = false;
   private buttonCols: [number, number] = [0, 0]; // [start, end) of the button on content row 1
   private source: ViewSource;
   private theme: Theme;
-  private opts: { sessionsKey: string; onSessionsClick: () => void };
+  private opts: BarOptions;
 
-  constructor(source: ViewSource, theme: Theme, opts: { sessionsKey: string; onSessionsClick: () => void }) {
+  constructor(source: ViewSource, theme: Theme, opts: BarOptions) {
     this.source = source;
     this.theme = theme;
     this.opts = opts;
   }
 
   render(width: number): string[] {
+    try {
+      if (this.opts.hidden?.()) return [];
+    } catch {
+      // fall through to the bar
+    }
     const t = this.theme;
     const border = (s: string) => t.fg("dim", s);
     const inner = Math.max(0, width - 4);
@@ -51,7 +64,7 @@ export class BarComponent implements Component {
       ? pad(truncateToWidth(plan[0], inner - visibleWidth(countsStr) - 1), inner - visibleWidth(countsStr)) + t.fg("muted", countsStr)
       : plan[0];
 
-    const extra = this.expanded ? seg((v) => backgroundLines(v, inner, t, MAX_EXTRA)).filter((l) => l !== "") : [];
+    const extra = this.opts.expanded?.() ? seg((v) => backgroundLines(v, inner, t, MAX_EXTRA)).filter((l) => l !== "") : [];
     const top = border("╭" + "─".repeat(Math.max(0, width - 2)) + "╮");
     const bottom = border("╰" + "─".repeat(Math.max(0, width - 2)) + "╯");
     return [top, row(line1), row(line2), ...extra.map(row), bottom].map((l) => truncateToWidth(l, width, "", true));

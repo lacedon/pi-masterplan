@@ -1,5 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth } from "@earendil-works/pi-tui";
+import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import type { DockItem } from "../dock.ts";
 import { formatElapsed } from "../format.ts";
 import { planLines, planSummary, type PlanTask } from "../plan.ts";
@@ -16,9 +16,15 @@ export type ViewSource = () => CockpitView;
 const cut = (s: string, w: number) => truncateToWidth(s, Math.max(0, w), "…");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function sessionSection(view: CockpitView, width: number, theme: Theme, _maxLines = 1): string[] {
+export function sessionSection(view: CockpitView, width: number, theme: Theme, maxLines = 1): string[] {
   const name = view.sessionName.trim();
-  return [name ? theme.fg("accent", cut(name, width)) : theme.fg("muted", cut("New session", width))];
+  if (!name) return [theme.fg("muted", cut("New session", width))];
+  if (maxLines <= 1) return [theme.fg("accent", cut(name, width))];
+  const lines = wrapTextWithAnsi(name, Math.max(1, width));
+  const shown = lines.slice(0, maxLines);
+  // appending the next wrapped line overflows the width, so cut() ends it with "…"
+  if (lines.length > maxLines) shown[maxLines - 1] = `${shown[maxLines - 1]} ${lines[maxLines]}`;
+  return shown.map((l) => theme.fg("accent", cut(l, width)));
 }
 
 const GLYPH_COLOR = { "✓": "success", "▸": "accent", "○": "dim", "✗": "warning" } as const;

@@ -24,7 +24,8 @@ const view = (over: Partial<CockpitView> = {}): CockpitView => ({
   now: 12_000,
   ...over,
 });
-const bar = (v: CockpitView, onClick = () => {}) => new BarComponent(() => v, theme, { sessionsKey: "alt+o", onSessionsClick: onClick });
+const bar = (v: CockpitView, onClick = () => {}, expanded = false) =>
+  new BarComponent(() => v, theme, { sessionsKey: "alt+o", onSessionsClick: onClick, expanded: () => expanded });
 
 test("collapsed bar: 4 lines, name/status/button, plan + counts", () => {
   const v = view({ background: [item(1), item(2), item(3, "terminal")] });
@@ -47,8 +48,7 @@ test("unnamed session shows New session", () => {
 });
 
 test("expanded with 3 items: 6 lines, 1 item + '+2 more'", () => {
-  const b = bar(view({ background: [item(1), item(2), item(3)] }));
-  b.expanded = true;
+  const b = bar(view({ background: [item(1), item(2), item(3)] }), undefined, true);
   const l = b.render(100);
   assert.equal(l.length, 6);
   assert.match(l[3], /job1/);
@@ -56,12 +56,10 @@ test("expanded with 3 items: 6 lines, 1 item + '+2 more'", () => {
 });
 
 test("expanded with 2 items shows both, with none stays 4 lines", () => {
-  const b = bar(view({ background: [item(1), item(2)] }));
-  b.expanded = true;
+  const b = bar(view({ background: [item(1), item(2)] }), undefined, true);
   assert.equal(b.render(100).length, 6);
   assert.doesNotMatch(b.render(100).join("\n"), /more/);
-  const e = bar(view({ background: [] }));
-  e.expanded = true;
+  const e = bar(view({ background: [] }), undefined, true);
   assert.equal(e.render(100).length, 4);
 });
 

@@ -8,7 +8,9 @@ import { nameSession, resolveSummarize } from "./naming.ts";
 import { planSummary, readPlan } from "./plan.ts";
 import { buildRows, deleteSessionFile } from "./sessions.ts";
 import { StatusTracker } from "./status.ts";
+import { captureTui, currentRoot, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type WrapHandle } from "./pi-internals.ts";
 import { BarComponent } from "./ui/bar.ts";
+import { SidebarColumn } from "./ui/sidebar.ts";
 import { SessionsModal, type ModalResult } from "./ui/sessions-modal.ts";
 import { countsText, type CockpitView } from "./ui/sections.ts";
 
@@ -24,6 +26,15 @@ interface UiState {
   bar?: BarComponent;
   tui?: TUI;
   timer?: ReturnType<typeof setInterval>;
+  // UI toggles live here, not in components: Pi may re-invoke the widget factory.
+  expanded: boolean;
+  sidebarVisible: boolean;
+  /** sidebar layout in use (false for bar layout and after a fallback) */
+  sidebarActive: boolean;
+  sidebar?: SidebarColumn;
+  wrap?: WrapHandle;
+  checkPending?: boolean;
+  rewrapPending?: boolean;
 }
 
 export default function (pi: ExtensionAPI): void {
@@ -63,6 +74,7 @@ export default function (pi: ExtensionAPI): void {
     if (!ui) return;
     clearInterval(ui.timer);
     ui.dialogs.reset();
+    if (ui.wrap && ui.tui) unwrapLayoutRoot(ui.tui, ui.wrap);
     try {
       ui.ctx.ui.setWidget(WIDGET, undefined);
     } catch {
@@ -71,13 +83,70 @@ export default function (pi: ExtensionAPI): void {
     ui = undefined;
   };
 
+  /** Sidebar unusable: restore Pi's root, show the bar, tell the user once. */
+  const fallback = (s: UiState, reason: string) => {
+    if (s.wrap && s.tui) unwrapLayoutRoot(s.tui, s.wrap);
+    s.wrap = undefined;
+    s.sidebarActive = false;
+    try {
+      s.ctx.ui.notify(`Cockpit sidebar unavailable (${reason}); using the bar`, "warning");
+    } catch {
+      // ctx may be stale
+    }
+    render();
+  };
+  const applyWrap = (s: UiState, tui: TUI) => {
+    if (!s.sidebar) return;
+    const c = s.config;
+    const r = wrapLayoutRoot(tui, s.sidebar, {
+      sidebarWidth: c.sidebarWidth, maxWidth: c.transcriptMaxWidth, minTerminalWidth: c.sidebarMinTerminalWidth, isVisible: () => s.sidebarVisible,
+    });
+    if ("error" in r) return fallback(s, r.error);
+    s.wrap = r;
+    s.checkPending = true;
+  };
+  const startSidebar = (s: UiState) => {
+    const tui = captureTui(s.ctx);
+    if (!tui) return fallback(s, "layout root unavailable");
+    s.tui ??= tui;
+    s.sidebar = new SidebarColumn(() => view(s), s.ctx.ui.theme, {
+      sessionsKey: s.config.sessionsKey,
+      onSessionsClick: openSessions,
+      height: () => tui.terminal.rows,
+      // first frame with the sidebar drawn: check the screen once the frame is written
+      onRender: () => {
+        if (!s.checkPending) return;
+        s.checkPending = false;
+        setTimeout(() => {
+          if (ui === s && s.wrap && !selfCheck(tui, s.config.sidebarWidth)) fallback(s, "self-check failed");
+        }, 0);
+      },
+    });
+    applyWrap(s, tui);
+  };
+  /** Bar is hidden while the sidebar shows. Also re-wraps after Pi swapped its root (TUI mode switch). */
+  const barHidden = (s: UiState): boolean => {
+    const tui = s.tui;
+    if (!s.sidebarActive || !tui) return false;
+    if (s.wrap && currentRoot(tui) !== s.wrap.wrapper && !s.rewrapPending) {
+      s.rewrapPending = true;
+      setTimeout(() => { // not mid-frame
+        s.rewrapPending = false;
+        if (ui === s && s.sidebarActive) applyWrap(s, tui);
+      }, 0);
+    }
+    return s.sidebarVisible && tui.terminal.columns >= s.config.sidebarMinTerminalWidth;
+  };
+
   // Shortcuts are registered once per extension load; handlers act on the current session's state.
   const keys = loadConfig().config;
   pi.registerShortcut(keys.toggleSidebarKey as KeyId, {
-    description: "Toggle cockpit bar",
+    description: "Toggle cockpit sidebar (bar: expand)",
     handler: () => {
-      if (!ui?.bar) return;
-      ui.bar.expanded = !ui.bar.expanded;
+      const s = ui;
+      if (!s) return;
+      if (s.sidebarActive && s.tui && s.tui.terminal.columns >= s.config.sidebarMinTerminalWidth) s.sidebarVisible = !s.sidebarVisible;
+      else s.expanded = !s.expanded;
       render();
     },
   });
@@ -125,15 +194,19 @@ export default function (pi: ExtensionAPI): void {
     if (!(ctx.hasUI && ctx.mode === "tui")) return;
     try {
       for (const w of warnings) ctx.ui.notify(w, "warning");
-      const s: UiState = { config, ctx, status: new StatusTracker(), dialogs: new DialogTracker(), dock: new DockReader(), archive: new ArchiveStore(statePath()) };
+      const s: UiState = { config, ctx, status: new StatusTracker(), dialogs: new DialogTracker(), dock: new DockReader(), archive: new ArchiveStore(statePath()),
+        expanded: false, sidebarVisible: config.sidebarVisible, sidebarActive: config.layout === "sidebar" };
       if (s.archive.warning) ctx.ui.notify(s.archive.warning, "warning");
       ui = s;
       ctx.ui.setWidget(WIDGET, (tui, theme) => {
         s.tui = tui;
-        s.bar = new BarComponent(() => view(s), theme, { sessionsKey: config.sessionsKey, onSessionsClick: openSessions });
+        s.bar = new BarComponent(() => view(s), theme, {
+          sessionsKey: config.sessionsKey, onSessionsClick: openSessions, expanded: () => s.expanded, hidden: () => barHidden(s),
+        });
         const bar = s.bar;
         return new MouseRegion(bar, (e) => bar.handleMouse(e));
       }, { placement: "aboveEditor" });
+      if (s.sidebarActive) startSidebar(s);
       let last = "";
       s.timer = setInterval(() => {
         try {
