@@ -1,5 +1,5 @@
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { MouseRegion, type KeyId, type TUI } from "@earendil-works/pi-tui";
+import { getTerminalColorMode, isViewportTUI, MouseRegion, type KeyId, type TUI } from "@earendil-works/pi-tui";
 import { ArchiveStore } from "./archive-store.ts";
 import { loadConfig, statePath, type CockpitConfig } from "./config.ts";
 import { DialogTracker } from "./dialogs.ts";
@@ -146,17 +146,19 @@ export default function (pi: ExtensionAPI): void {
     !s.dialogs.isOpen() ? { dim: "none", popup: false } : s.dialogs.isOverlay() ? { dim: "all", popup: true } : { dim: "aboveDock", popup: false };
   const startDialogStyling = (s: UiState, tui: TUI) => {
     const colors = appearanceColors(s.ctx.ui.theme.appearance);
-    // Pi's root column: right of the sidebar, capped when wrapped; full width in the bar layout.
-    const dockWidth = () => {
-      const cols = tui.terminal.columns;
-      return s.wrap ? Math.min(cols - (sidebarShown(s) ? s.config.sidebarWidth : 0), s.config.transcriptMaxWidth) : cols;
+    // Dock height comes from the previous frame's layout: if this frame changed it (prompt opened), draw once more.
+    const dock = () => {
+      const h = dockHeight(tui);
+      setTimeout(() => { if (ui === s && dockHeight(tui) !== h) render(); }, 0);
+      return h;
     };
     s.unpatch = installDialogPatches(tui, {
       state: () => dialogState(s),
       colors,
       sidebarCols: () => (s.wrap && sidebarShown(s) ? s.config.sidebarWidth : 0),
       dimSidebar: s.config.dimSidebarOnDialog,
-      dockHeight: () => dockHeight(tui, dockWidth()),
+      dockHeight: dock,
+      truecolor: getTerminalColorMode() === "truecolor",
     });
     void resolveColors(tui, s.ctx.ui.theme).then((c) => {
       if (ui !== s) return;
@@ -170,7 +172,8 @@ export default function (pi: ExtensionAPI): void {
       if (!ui) return;
       const before = JSON.stringify(dialogState(ui));
       f(ui.dialogs);
-      render(JSON.stringify(dialogState(ui)) !== before);
+      // fullscreen only: a forced render in regular mode clears the screen and replays scrollback
+      render(JSON.stringify(dialogState(ui)) !== before && !!ui.tui && isViewportTUI(ui.tui));
     } catch {
       // never throw into Pi
     }
@@ -245,7 +248,7 @@ export default function (pi: ExtensionAPI): void {
         return new MouseRegion(bar, (e) => bar.handleMouse(e));
       }, { placement: "aboveEditor" });
       if (s.sidebarActive) startSidebar(s);
-      if (s.tui) startDialogStyling(s, s.tui);
+      if (s.tui && isViewportTUI(s.tui)) startDialogStyling(s, s.tui); // regular mode: dialogs unstyled (spec §9)
       let last = "";
       s.timer = setInterval(() => {
         try {

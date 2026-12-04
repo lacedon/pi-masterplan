@@ -175,7 +175,7 @@ Detection: `ui_prompt_start`/`ui_prompt_end` (public). A depth counter, not a bo
 Two kinds of dialogs:
 
 - **Overlay prompts** (`ask_user`, centred): everything behind is dimmed (transcript, editor, sidebar when `dimSidebarOnDialog`); the popup gets a solid background. Position unchanged.
-- **Inline prompts** (built-in `select`, `confirm`, `input`, `editor`, rendered in the editor slot): rows above the input dock are dimmed; the prompt keeps normal colours; no popup background. Needs a prototype during implementation; if it cannot be done reliably, inline prompts are left unstyled.
+- **Inline prompts** (built-in `select`, `confirm`, `input`, `editor`, rendered in the editor slot): rows above the input dock are dimmed; the prompt keeps normal colours; no popup background. The dock height is read from Pi's last layout frame; verified in real Pi (PTY) for both layouts.
 
 Rendering:
 
@@ -183,6 +183,7 @@ Rendering:
 - Background colour: `tui.queryTerminalColors()` when reported, else `theme.appearance` guess (dark `#1e1e1e`, light `#ffffff`). Popup background: one step lighter on dark, darker on light.
 - Implemented by instance patches (never prototype) of the protected TUI methods `compositeOverlays` (dimming) and `compositeLineAt` (popup background). Feature-detected; if missing, dialogs stay unstyled.
 - Dimming ends when the dialog closes, is cancelled, or the session switches.
+- Dialog styling is fullscreen-only; in regular mode dialogs are left unstyled.
 
 ## 10. Implementation order
 

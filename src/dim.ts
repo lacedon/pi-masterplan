@@ -23,8 +23,9 @@ function rgb256(n: number): RGB | undefined {
 /**
  * 50% opacity emulation: truecolor/256 colours are mixed toward `bg`; default and basic 16-colour
  * foregrounds get faint (SGR 2), which is dropped while a mixed foreground is active.
+ * Without truecolor nothing is mixed and the whole line is faint.
  */
-export function dimLine(line: string, bg: RGB, amount = 0.5): string {
+export function dimLine(line: string, bg: RGB, amount = 0.5, truecolor = true): string {
   let faint = false; // our faint is active
   let bold = false;
   let mixedFg = false;
@@ -33,6 +34,8 @@ export function dimLine(line: string, bg: RGB, amount = 0.5): string {
     if (mixedFg && faint) { faint = false; return `\x1b[22m${bold ? "\x1b[1m" : ""}`; }
     return "";
   };
+  if (!truecolor) return "\x1b[2m" + line.replace(SGR, (m, p: string) => (p === "" || p.split(";").some((x) => x === "0" || x === "22") ? m + "\x1b[2m" : m));
+  const prefix = fix(); // line start: default fg
   const body = line.replace(SGR, (_m, p: string) => {
     const a = p === "" ? ["0"] : p.split(";");
     const out: (string | number)[] = [];
@@ -57,7 +60,7 @@ export function dimLine(line: string, bg: RGB, amount = 0.5): string {
     }
     return `\x1b[${out.join(";")}m${fix()}`;
   });
-  return fix() + body;
+  return prefix + body;
 }
 
 /** Solid popup background: re-applied after every reset, padded to `width`. */

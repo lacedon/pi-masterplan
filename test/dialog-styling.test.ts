@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { installDialogPatches } from "../src/pi-internals.ts";
+import { VStack } from "@earendil-works/pi-tui";
+import { dockHeight, installDialogPatches } from "../src/pi-internals.ts";
 import { createFakeTui } from "./helpers/fake-terminal.ts";
 
 const FG = "\x1b[38;2;200;200;200m";
@@ -10,7 +11,7 @@ const ROWS = 10;
 type Dim = "none" | "all" | "aboveDock";
 
 /** Every row: "S" x10 (sidebar), then "B"s, all in a truecolor fg; one centred overlay "POPUP". */
-function setup(opts: { dim: Dim; popup: boolean; dimSidebar?: boolean; overlay?: boolean }) {
+function setup(opts: { dim: Dim; popup: boolean; dimSidebar?: boolean; overlay?: boolean; truecolor?: boolean; dock?: number }) {
   const fake = createFakeTui(40, ROWS);
   fake.tui.setLayoutRoot({ render: (w: number) => Array.from({ length: ROWS }, () => `${FG}${"S".repeat(10)}${"B".repeat(w - 10)}\x1b[0m`), invalidate() {} });
   if (opts.overlay !== false) fake.tui.showOverlay({ render: () => ["POPUP"], invalidate() {} }, { width: 12, anchor: "center" });
@@ -22,7 +23,8 @@ function setup(opts: { dim: Dim; popup: boolean; dimSidebar?: boolean; overlay?:
     colors: { base: { r: 0, g: 0, b: 0 }, popup: { r: 48, g: 48, b: 56 } },
     sidebarCols: () => 10,
     dimSidebar: opts.dimSidebar ?? true,
-    dockHeight: () => 3,
+    dockHeight: () => ("dock" in opts ? opts.dock : 3),
+    truecolor: opts.truecolor ?? true,
   });
   return { tui: fake.tui, raw, before, uninstall };
 }
@@ -85,7 +87,7 @@ test("works through Pi's tui reference proxy", async () => {
   const proxy = createInteractiveTuiReference(() => fake.tui);
   const uninstall = installDialogPatches(proxy, {
     state: () => ({ dim: "all", popup: false }), colors: { base: { r: 0, g: 0, b: 0 }, popup: { r: 0, g: 0, b: 0 } },
-    sidebarCols: () => 0, dimSidebar: true, dockHeight: () => 0,
+    sidebarCols: () => 0, dimSidebar: true, dockHeight: () => 0, truecolor: true,
   });
   fake.tui.renderNow(true);
   assert.ok(fake.tui.getScreenLines()[0].includes(DIMMED));
@@ -96,7 +98,31 @@ test("works through Pi's tui reference proxy", async () => {
 test("missing methods: no-op uninstall", () => {
   const uninstall = installDialogPatches({} as never, {
     state: () => ({ dim: "all", popup: true }), colors: { base: { r: 0, g: 0, b: 0 }, popup: { r: 0, g: 0, b: 0 } },
-    sidebarCols: () => 0, dimSidebar: true, dockHeight: () => 0,
+    sidebarCols: () => 0, dimSidebar: true, dockHeight: () => 0, truecolor: true,
   });
   uninstall();
+});
+
+test("no truecolor: base rows faint without mixing, overlay gets no popup bg", () => {
+  const { raw } = setup({ dim: "all", popup: true, truecolor: false });
+  const lines = raw();
+  for (const l of lines.filter((l) => !l.includes("POPUP"))) assert.ok(l.includes("\x1b[2m") && !l.includes(DIMMED), JSON.stringify(l));
+  assert.ok(!popupRow(lines).includes(POPUP_BG));
+});
+
+test("aboveDock with unknown dock height: nothing dimmed", () => {
+  const { raw, before } = setup({ dim: "aboveDock", popup: false, overlay: false, dock: undefined });
+  assert.deepEqual(raw(), before);
+});
+
+test("dockHeight reads Pi's last layout of tui.children[1..]", () => {
+  const fake = createFakeTui(40, ROWS);
+  const rows = (n: number) => ({ render: () => Array.from({ length: n }, () => "d"), invalidate() {} });
+  const [transcript, a, b] = [rows(1), rows(2), rows(3)];
+  for (const c of [transcript, a, b]) fake.tui.addChild(c);
+  fake.tui.setLayoutRoot(new VStack([{ component: transcript, basis: 0, grow: 1, minSize: 1 }, { component: new VStack([{ component: a }, { component: b }]), basis: "auto" }]));
+  assert.equal(dockHeight(fake.tui), undefined);
+  fake.tui.start();
+  fake.tui.renderNow(true);
+  assert.equal(dockHeight(fake.tui), 5);
 });

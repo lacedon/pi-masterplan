@@ -85,7 +85,10 @@ export interface DialogPatchOptions {
   /** columns of the sidebar at the left edge, 0 when not shown */
   sidebarCols: () => number;
   dimSidebar: boolean;
-  dockHeight: () => number;
+  /** rows of Pi's input dock; undefined (unknown) → nothing dimmed in `aboveDock` */
+  dockHeight: () => number | undefined;
+  /** false: dim with faint only, no popup background (spec §9) */
+  truecolor: boolean;
 }
 type Fn = (this: unknown, ...args: never[]) => unknown;
 type Patchable = Record<"compositeOverlays" | "compositeLineAt", Fn | undefined>;
@@ -122,8 +125,9 @@ export function installDialogPatches(tui: TUI, opts: DialogPatchOptions): () => 
   if (!t) return () => {};
   const dim = (line: string, cols: number, width: number) => {
     if (IMAGE.test(line)) return line;
-    if (cols <= 0) return dimLine(line, opts.colors.base);
-    return sliceByColumn(line, 0, cols, true) + dimLine(sliceByColumn(line, cols, Math.max(0, width - cols), true), opts.colors.base);
+    const d = (l: string) => dimLine(l, opts.colors.base, 0.5, opts.truecolor);
+    if (cols <= 0) return d(line);
+    return sliceByColumn(line, 0, cols, true) + d(sliceByColumn(line, cols, Math.max(0, width - cols), true));
   };
   const undoOverlays = patch(t, "compositeOverlays", (orig) => function (this: unknown, ...args: never[]) {
     const [lines, width] = args as unknown as [string[], number];
@@ -132,7 +136,8 @@ export function installDialogPatches(tui: TUI, opts: DialogPatchOptions): () => 
       const mode = opts.state().dim;
       if (mode !== "none") {
         const cols = opts.dimSidebar ? 0 : opts.sidebarCols();
-        const end = mode === "all" ? lines.length : Math.max(0, lines.length - opts.dockHeight());
+        const dock = mode === "all" ? 0 : opts.dockHeight();
+        const end = dock === undefined ? 0 : Math.max(0, lines.length - dock);
         out = lines.map((l, i) => (i < end ? dim(l, cols, width) : l));
       }
     } catch {
@@ -143,7 +148,7 @@ export function installDialogPatches(tui: TUI, opts: DialogPatchOptions): () => 
   const undoLineAt = patch(t, "compositeLineAt", (orig) => function (this: unknown, ...args: never[]) {
     const a = [...args] as unknown as [string, string, number, number, number];
     try {
-      if (opts.state().popup) a[1] = popupBgLine(a[1], opts.colors.popup, a[3]);
+      if (opts.truecolor && opts.state().popup) a[1] = popupBgLine(a[1], opts.colors.popup, a[3]);
     } catch {
       // unstyled popup
     }
@@ -152,13 +157,24 @@ export function installDialogPatches(tui: TUI, opts: DialogPatchOptions): () => 
   return () => { undoOverlays(); undoLineAt(); };
 }
 
-/** Rendered height of Pi's input dock (tui.children[1..]: pending, status, widgets, editor, widgets, footer). */
-export function dockHeight(tui: TUI, width: number): number {
+type Box = { component?: unknown; rect?: { y: number; height: number }; children?: Box[] };
+/**
+ * Height of Pi's input dock (tui.children[1..]: pending, status, widgets, editor, widgets, footer) from the
+ * last frame's layout (TuiAltScreen.currentLayout, private). One frame old; undefined when unavailable.
+ */
+export function dockHeight(tui: TUI): number | undefined {
   try {
-    let h = 0;
-    for (const c of tui.children.slice(1)) h += c.render(width).length;
-    return Math.min(h, tui.terminal.rows - 1);
+    const layout = (tui as unknown as { currentLayout?: { root?: Box; height?: number } }).currentLayout;
+    if (!layout?.root || typeof layout.height !== "number") return undefined;
+    const dock = new Set<unknown>(tui.children.slice(1));
+    let top = Infinity;
+    const visit = (b: Box) => {
+      if (dock.has(b.component) && b.rect) top = Math.min(top, b.rect.y);
+      for (const c of b.children ?? []) visit(c);
+    };
+    visit(layout.root);
+    return top === Infinity ? undefined : layout.height - top;
   } catch {
-    return tui.terminal.rows; // unknown: dim nothing rather than the prompt
+    return undefined;
   }
 }
