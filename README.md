@@ -2,7 +2,7 @@
 
 A Pi coding agent package that shows, at a glance and without reading the transcript, what the current session is about, the plan and its progress, what Pi is doing right now, and the other sessions of the project. It also makes blocking dialogs visually distinct from the main context.
 
-> **Status: in design / not yet implemented.** This README describes the planned behaviour from the design spec. The sidebar layout, dialog dimming and `ask_user` restyling depend on feasibility spikes and may fall back to simpler behaviour (see the spec, section 11).
+> **Status: in design / not yet implemented.** This README describes the planned behaviour from the design spec. Feasibility spikes are done (`docs/spikes/`). The sidebar and transcript cap need Pi's default `fullscreen` mode (in `regular` mode the bar is used). Dialog styling relies on Pi 1.8.x internals and degrades to unstyled dialogs if they change.
 
 ## Features
 
@@ -13,8 +13,8 @@ A Pi coding agent package that shows, at a glance and without reading the transc
 - **Plan** read from the pi-power-pack `task_list`, with done/pending/in-progress/blocked markers.
 - **Live status** with timers: waiting for your answer, running a tool, thinking, waiting for you, plus sub-agents and background terminals.
 - **Sessions modal** for the current project: switch, archive/unarchive, delete (with confirmation).
-- **Dialog dimming and popup background** for `ask_user` and Pi built-in prompts (`confirm`, `select`, `input`, `editor`).
-- Transcript max width cap.
+- **Dialog styling**: `ask_user` popups get a dimmed background and their own popup background; for Pi built-in prompts (`confirm`, `select`, `input`, `editor`) the area above the prompt is dimmed.
+- Transcript max width cap (fullscreen mode).
 
 Only TUI mode renders UI. In `rpc`/`json`/`print` modes only automatic session naming runs.
 
@@ -41,8 +41,8 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json`. A missing file or missing keys use 
 | `sidebarWidth` | `32` | Sidebar columns |
 | `sidebarMinTerminalWidth` | `100` | Below this terminal width the sidebar layout switches to the bar |
 | `sidebarVisible` | `true` | Visible on start |
-| `toggleSidebarKey` | `ctrl+b` | Sidebar layout: show/hide sidebar. Bar layout: collapse/expand bar |
-| `sessionsKey` | `ctrl+o` | Open sessions modal |
+| `toggleSidebarKey` | `alt+s` | Sidebar layout: show/hide sidebar. Bar layout: collapse/expand bar |
+| `sessionsKey` | `alt+o` | Open sessions modal |
 | `dimSidebarOnDialog` | `true` | Dim sidebar together with the main area under a dialog |
 | `namingModel` | unset | `provider/model-id` for session naming; unset = truncate, no LLM |
 
@@ -52,8 +52,8 @@ Archive state is stored in `~/.pi/agent/pi-sidebar-cockpit.state.json`.
 
 | Key | Action |
 |---|---|
-| `ctrl+b` (`toggleSidebarKey`) | Show/hide sidebar, or collapse/expand bar |
-| `ctrl+o` (`sessionsKey`) | Open sessions modal |
+| `alt+s` (`toggleSidebarKey`) | Show/hide sidebar, or collapse/expand bar |
+| `alt+o` (`sessionsKey`) | Open sessions modal |
 
 Inside the sessions modal:
 
