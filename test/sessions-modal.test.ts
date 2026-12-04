@@ -106,3 +106,12 @@ test("d then other key cancels; delete error notifies and keeps row", async () =
   assert.match(e.log.notify[0], /boom/);
   assert.match(e.text(), /t-b/);
 });
+
+test("down on an empty list does not stick: after reload enter switches to the first row", async () => {
+  const { m, log } = setup([], rows3());
+  await m.ready;
+  m.handleInput("\x1b[B");
+  m.handleInput("h"); await m.ready;
+  m.handleInput("\r");
+  assert.deepEqual(log.done, [{ action: "switch", path: "/p/a" }]);
+});

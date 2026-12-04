@@ -35,7 +35,7 @@ export class SessionsModal implements Component {
   private reload(): Promise<void> {
     const mine = this.deps.load(this.showArchived).then((rows) => {
       this.rows = rows;
-      this.sel = Math.min(this.sel, Math.max(0, rows.length - 1));
+      this.sel = Math.max(0, Math.min(this.sel, rows.length - 1));
     }, (e) => this.deps.notify(`Cannot list sessions: ${(e as Error).message}`));
     return mine.then(() => this.deps.requestRender());
   }
@@ -57,7 +57,7 @@ export class SessionsModal implements Component {
     }
     if (kb.matches(data, "tui.select.cancel")) return this.deps.done(undefined);
     if (kb.matches(data, "tui.select.up")) this.sel = Math.max(0, this.sel - 1);
-    else if (kb.matches(data, "tui.select.down")) this.sel = Math.min(this.rows.length - 1, this.sel + 1);
+    else if (kb.matches(data, "tui.select.down")) this.sel = Math.max(0, Math.min(this.rows.length - 1, this.sel + 1));
     else if (kb.matches(data, "tui.select.confirm")) { if (row) this.deps.done({ action: "switch", path: row.path }); return; }
     else if (data === "h") { this.showArchived = !this.showArchived; this.ready = this.reload(); }
     else if (data === "a" && row) {

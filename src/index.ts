@@ -16,6 +16,16 @@ import { SessionsModal, type ModalResult } from "./ui/sessions-modal.ts";
 import { countsText, type CockpitView } from "./ui/sections.ts";
 
 const WIDGET = "pi-sidebar-cockpit";
+const NOTIFIED = Symbol.for("pi-sidebar-cockpit/notified");
+
+/** Each distinct warning once per process (survives /reload and session switches). */
+function warnOnce(ctx: ExtensionContext, msg: string): void {
+  const g = globalThis as { [NOTIFIED]?: Set<string> };
+  const seen = (g[NOTIFIED] ??= new Set());
+  if (seen.has(msg)) return;
+  seen.add(msg);
+  ctx.ui.notify(msg, "warning");
+}
 
 interface UiState {
   config: CockpitConfig;
@@ -92,7 +102,7 @@ export default function (pi: ExtensionAPI): void {
     s.wrap = undefined;
     s.sidebarActive = false;
     try {
-      s.ctx.ui.notify(`Cockpit sidebar unavailable (${reason}); using the bar`, "warning");
+      warnOnce(s.ctx, `Cockpit sidebar unavailable (${reason}); using the bar`);
     } catch {
       // ctx may be stale
     }
@@ -235,7 +245,7 @@ export default function (pi: ExtensionAPI): void {
     namingModel = config.namingModel;
     if (!(ctx.hasUI && ctx.mode === "tui")) return;
     try {
-      for (const w of warnings) ctx.ui.notify(w, "warning");
+      for (const w of warnings) warnOnce(ctx, w);
       const s: UiState = { config, ctx, status: new StatusTracker(), dialogs: new DialogTracker(), dock: new DockReader(), archive: new ArchiveStore(statePath()),
         expanded: false, sidebarVisible: config.sidebarVisible, sidebarActive: config.layout === "sidebar" };
       if (s.archive.warning) ctx.ui.notify(s.archive.warning, "warning");
