@@ -2,7 +2,7 @@
 
 A Pi coding agent package that shows, at a glance and without reading the transcript, what the current session is about, the plan and its progress, what Pi is doing right now, and the other sessions of the project. It also makes blocking dialogs visually distinct from the main context.
 
-> **Status: in design / not yet implemented.** This README describes the planned behaviour from the design spec. Feasibility spikes are done (`docs/spikes/`). The sidebar and transcript cap need Pi's default `fullscreen` mode (in `regular` mode the bar is used). Dialog styling relies on Pi 1.8.x internals and degrades to unstyled dialogs if they change.
+> **Status: implemented (0.1.0).** Needs Pi 1.8.x. The sidebar, transcript cap and dialog styling work only in Pi's default `fullscreen` mode; in `regular` mode you get the bar and a one-time notice. Dialog styling and the sidebar rely on Pi 1.8.x internals.
 
 ## Features
 
@@ -14,17 +14,26 @@ A Pi coding agent package that shows, at a glance and without reading the transc
 - **Live status** with timers: waiting for your answer, running a tool, thinking, waiting for you, plus sub-agents and background terminals.
 - **Sessions modal** for the current project: switch, archive/unarchive, delete (with confirmation).
 - **Dialog styling**: `ask_user` popups get a dimmed background and their own popup background; for Pi built-in prompts (`confirm`, `select`, `input`, `editor`) the area above the prompt is dimmed.
-- Transcript max width cap (fullscreen mode).
+- Transcript max width cap (fullscreen mode only).
 
 Only TUI mode renders UI. In `rpc`/`json`/`print` modes only automatic session naming runs.
 
 ## Installation
 
 ```sh
-pi install https://github.com/lacedon/pi-sidebar-cockpit
+pi install git:github.com/lacedon/pi-sidebar-cockpit
 ```
 
-(The git URL is a placeholder.)
+## Fullscreen vs regular mode
+
+| | `fullscreen` (default) | `regular` |
+|---|---|---|
+| Sidebar layout | yes | no, bar is used |
+| Bar layout | yes | yes |
+| Transcript width cap | yes | no |
+| Dialog styling (dim, popup background) | yes | no, dialogs stay unstyled |
+
+Narrow terminals (below `sidebarMinTerminalWidth`) also fall back to the bar.
 
 ## pi-power-pack integration (optional)
 
@@ -55,6 +64,8 @@ Archive state is stored in `~/.pi/agent/pi-sidebar-cockpit.state.json`.
 | `alt+s` (`toggleSidebarKey`) | Show/hide sidebar, or collapse/expand bar |
 | `alt+o` (`sessionsKey`) | Open sessions modal |
 
+The sessions modal can also be opened with the `/cockpit-sessions` command.
+
 Inside the sessions modal:
 
 | Key | Action |
@@ -65,6 +76,16 @@ Inside the sessions modal:
 | `d` | Delete (asks for confirmation; not the current session) |
 | `h` | Toggle show archived |
 | `esc` | Close |
+
+## Compatibility check
+
+The sidebar and dialog styling hook into Pi 1.8.x internals (not public API). After updating Pi, run:
+
+```sh
+npm run smoke
+```
+
+It starts real Pi in a PTY with temporary agent/session dirs (no LLM calls), checks the sidebar renders, survives `/reload`, falls back to the bar on a narrow terminal, and exits cleanly. Exit code 1 means the integration needs attention. Requires `python3` and `pi` on `PATH`.
 
 ## Design
 
