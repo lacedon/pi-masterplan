@@ -1,5 +1,18 @@
 import { copyFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
+/** Throws on a missing/unreadable file or a wrong shape. */
+function readArchived(file: string): Record<string, string> {
+  const text = readFileSync(file, "utf8");
+  let a: unknown;
+  try {
+    a = JSON.parse(text)?.archived;
+  } catch {
+    throw new SyntaxError("corrupt");
+  }
+  if (typeof a !== "object" || a === null || Array.isArray(a) || !Object.values(a).every((v) => typeof v === "string")) throw new SyntaxError("corrupt");
+  return a as Record<string, string>;
+}
+
 export class ArchiveStore {
   warning?: string;
   private archived: Record<string, string> = {};
@@ -8,23 +21,20 @@ export class ArchiveStore {
 
   constructor(file: string) {
     this.file = file;
-    let text: string;
     try {
-      text = readFileSync(file, "utf8");
+      this.archived = readArchived(file);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "ENOENT") this.warning = `${file}: cannot read state (${(e as Error).message})`;
-      return;
-    }
-    try {
-      const raw = JSON.parse(text);
-      const a = raw?.archived;
-      if (typeof a !== "object" || a === null || Array.isArray(a) || !Object.values(a).every((v) => typeof v === "string")) throw new Error("wrong shape");
-      this.archived = a;
-    } catch {
-      this.warning = `${file}: corrupt state, starting empty (old copy in ${file}.bak)`;
+      if ((e as NodeJS.ErrnoException).code === "ENOENT") return;
+      if (!(e instanceof SyntaxError)) {
+        this.warning = `${file}: cannot read state (${(e as Error).message})`;
+        return;
+      }
       try {
         copyFileSync(file, `${file}.bak`);
-      } catch {}
+        this.warning = `${file}: corrupt state, starting empty (old copy in ${file}.bak)`;
+      } catch (c) {
+        this.warning = `${file}: corrupt state, starting empty (no backup: ${(c as Error).message})`;
+      }
     }
   }
 
@@ -33,6 +43,12 @@ export class ArchiveStore {
   }
 
   setArchived(id: string, archived: boolean): void {
+    // another Pi process may have written since: start from the file, not from our copy
+    try {
+      this.archived = readArchived(this.file);
+    } catch {
+      // missing or unreadable: keep what we have
+    }
     if (archived) this.archived[id] = new Date().toISOString();
     else delete this.archived[id];
     this.save();
@@ -43,7 +59,7 @@ export class ArchiveStore {
   }
 
   private save(): void {
-    const tmp = `${this.file}.tmp`;
+    const tmp = `${this.file}.${process.pid}.tmp`;
     try {
       writeFileSync(tmp, JSON.stringify({ archived: this.archived }, null, 2));
       renameSync(tmp, this.file);

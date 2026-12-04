@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ArchiveStore } from "../src/archive-store.ts";
@@ -36,4 +36,28 @@ test("write error sets warning, does not throw", () => {
   const s = new ArchiveStore(join(tmp(), "no", "dir", "x.json"));
   s.setArchived("a", true);
   assert.ok(s.warning);
+});
+
+test("two instances on one file: archiving in each keeps both", () => {
+  const f = tmp();
+  const a = new ArchiveStore(f);
+  const b = new ArchiveStore(f);
+  a.setArchived("A", true);
+  b.setArchived("B", true);
+  const c = new ArchiveStore(f);
+  assert.equal(c.isArchived("A"), true);
+  assert.equal(c.isArchived("B"), true);
+  b.remove("A");
+  assert.equal(new ArchiveStore(f).isArchived("A"), false);
+  assert.equal(new ArchiveStore(f).isArchived("B"), true);
+});
+
+test("corrupt state and .bak copy fails: warning does not claim a backup", () => {
+  const f = tmp();
+  writeFileSync(f, "{x");
+  mkdirSync(f + ".bak");
+  const s = new ArchiveStore(f);
+  assert.ok(s.warning);
+  assert.doesNotMatch(s.warning, /old copy in/);
+  assert.match(s.warning, /no backup/);
 });
