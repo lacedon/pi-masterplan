@@ -8,7 +8,7 @@ import { nameSession, resolveSummarize } from "./naming.ts";
 import { planSummary, readPlan } from "./plan.ts";
 import { buildRows, deleteSessionFile } from "./sessions.ts";
 import { StatusTracker } from "./status.ts";
-import { captureTui, currentRoot, dockHeight, installDialogPatches, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type DimMode, type WrapHandle } from "./pi-internals.ts";
+import { currentRoot, dockHeight, installDialogPatches, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type DimMode, type WrapHandle } from "./pi-internals.ts";
 import { appearanceColors, resolveColors } from "./dim.ts";
 import { BarComponent } from "./ui/bar.ts";
 import { SidebarColumn } from "./ui/sidebar.ts";
@@ -98,20 +98,21 @@ export default function (pi: ExtensionAPI): void {
     }
     render();
   };
+  /** Wraps Pi's root in [sidebar | transcript capped at transcriptMaxWidth]; bar layout: the sidebar never shows. */
   const applyWrap = (s: UiState, tui: TUI) => {
     if (!s.sidebar) return;
     const c = s.config;
     const r = wrapLayoutRoot(tui, s.sidebar, {
-      sidebarWidth: c.sidebarWidth, maxWidth: c.transcriptMaxWidth, minTerminalWidth: c.sidebarMinTerminalWidth, isVisible: () => s.sidebarVisible,
+      sidebarWidth: c.sidebarWidth, maxWidth: c.transcriptMaxWidth, minTerminalWidth: c.sidebarMinTerminalWidth,
+      isVisible: () => s.sidebarActive && s.sidebarVisible,
     });
-    if ("error" in r) return fallback(s, r.error);
+    if ("error" in r) return s.sidebarActive ? fallback(s, r.error) : undefined; // bar layout: just no width cap
     s.wrap = r;
-    s.checkPending = true;
+    s.checkPending = s.sidebarActive; // the self-check looks for the sidebar button
   };
   const startSidebar = (s: UiState) => {
-    const tui = captureTui(s.ctx);
+    const tui = s.tui; // set synchronously by the bar widget factory
     if (!tui) return fallback(s, "layout root unavailable");
-    s.tui ??= tui;
     s.sidebar = new SidebarColumn(() => view(s), s.ctx.ui.theme, {
       sessionsKey: s.config.sessionsKey,
       onSessionsClick: openSessions,
@@ -130,12 +131,12 @@ export default function (pi: ExtensionAPI): void {
   /** Bar is hidden while the sidebar shows. Also re-wraps after Pi swapped its root (TUI mode switch). */
   const barHidden = (s: UiState): boolean => {
     const tui = s.tui;
-    if (!s.sidebarActive || !tui) return false;
+    if (!tui) return false;
     if (s.wrap && currentRoot(tui) !== s.wrap.wrapper && !s.rewrapPending) {
       s.rewrapPending = true;
       setTimeout(() => { // not mid-frame
         s.rewrapPending = false;
-        if (ui === s && s.sidebarActive) applyWrap(s, tui);
+        if (ui === s && s.wrap) applyWrap(s, tui);
       }, 0);
     }
     return sidebarShown(s);
@@ -247,7 +248,8 @@ export default function (pi: ExtensionAPI): void {
         const bar = s.bar;
         return new MouseRegion(bar, (e) => bar.handleMouse(e));
       }, { placement: "aboveEditor" });
-      if (s.sidebarActive) startSidebar(s);
+      // fullscreen: always wrap (transcript width cap); regular mode: only the sidebar layout tries (and falls back)
+      if (s.sidebarActive || (s.tui && isViewportTUI(s.tui))) startSidebar(s);
       if (s.tui && isViewportTUI(s.tui)) startDialogStyling(s, s.tui); // regular mode: dialogs unstyled (spec §9)
       let last = "";
       s.timer = setInterval(() => {

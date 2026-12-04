@@ -1,42 +1,25 @@
 // All non-public Pi / pi-tui access lives here. Everything is feature-detected; nothing throws.
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { HStack, isViewportTUI, sliceByColumn, type Component, type TUI } from "@earendil-works/pi-tui";
 import { dimLine, popupBgLine, type DialogColors } from "./dim.ts";
 
 const LAYOUT_NODE = Symbol.for("@earendil-works/pi-tui/layout-node");
-const PROBE = "pi-sidebar-cockpit-probe";
 const ANSI = /\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 
 export type WrapHandle = { wrapper: Component; original: Component };
 export interface WrapOptions { sidebarWidth: number; maxWidth: number; minTerminalWidth: number; isVisible: () => boolean }
 
-// Members of TuiAltScreen missing from the TUI type (pi-tui 1.8: getMountedRoots() protected, layoutRoot private,
-// getScreenLines() public on TuiAltScreen only).
-type Internal = { getScreenLines?: () => string[]; getMountedRoots?: () => Component[]; layoutRoot?: Component; setLayoutRoot?: (c: Component) => void };
+// Members of TuiAltScreen missing from the TUI type (pi-tui 1.8: layoutRoot private, getScreenLines() public on
+// TuiAltScreen only).
+type Internal = { getScreenLines?: () => string[]; layoutRoot?: Component };
 const internal = (tui: TUI) => tui as unknown as Internal;
 
+/** The set layout root only: getMountedRoots() falls back to tui.children, whose [0] is the transcript. */
 export function currentRoot(tui: TUI): Component | undefined {
   try {
-    const t = internal(tui);
-    return t.getMountedRoots?.()[0] ?? t.layoutRoot;
+    return internal(tui).layoutRoot;
   } catch {
     return undefined;
   }
-}
-
-/** The widget factory runs synchronously and receives Pi's tui proxy. */
-export function captureTui(ctx: ExtensionContext): TUI | undefined {
-  let captured: TUI | undefined;
-  try {
-    ctx.ui.setWidget(PROBE, (tui) => {
-      captured = tui;
-      return { render: () => [], invalidate() {} };
-    });
-    ctx.ui.setWidget(PROBE, undefined);
-  } catch {
-    // no UI
-  }
-  return captured;
 }
 
 export function wrapLayoutRoot(tui: TUI, sidebar: Component, opts: WrapOptions): WrapHandle | { error: string } {

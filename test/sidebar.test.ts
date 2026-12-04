@@ -145,3 +145,25 @@ test("bar renders [] while hidden() is true", () => {
   hidden = false;
   assert.equal(b.render(100).length, 4);
 });
+
+test("bar layout wrap (sidebar never visible): root at col 0 capped at transcriptMaxWidth, no sidebar", () => {
+  const fake = createFakeTui(200, 40);
+  fake.tui.setLayoutRoot(new VStack([{ component: probe, basis: "auto" }]));
+  const sidebar = new SidebarColumn(() => view(), theme, { sessionsKey: "alt+o", onSessionsClick() {}, height: () => 40 });
+  const handle = wrapLayoutRoot(fake.tui, sidebar, { sidebarWidth: 32, maxWidth: 120, minTerminalWidth: 100, isVisible: () => false });
+  assert.ok(!("error" in handle));
+  fake.tui.start();
+  const s = fake.screen();
+  const r = s.find((l) => l.includes("R"))!;
+  assert.equal(r.indexOf("R"), 0);
+  assert.equal(r.trimEnd().length, 120);
+  assert.ok(!s.some((l) => l.includes("Sessions") || l.includes("New session")));
+});
+
+test("no layout root set: wrap errors instead of wrapping the first child", () => {
+  const { tui } = createFakeTui(140, 40);
+  tui.addChild(new VStack([{ component: probe, basis: "auto" }]));
+  const r = wrapLayoutRoot(tui, new Text("s", 0, 0), { sidebarWidth: 32, maxWidth: 120, minTerminalWidth: 100, isVisible: () => true });
+  assert.deepEqual(r, { error: "layout root unavailable" });
+  assert.equal(currentRoot(tui), undefined);
+});
