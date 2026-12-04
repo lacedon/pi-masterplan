@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compat check: runs real `pi -e .` in a PTY (no LLM calls) and asserts the cockpit renders.
 Run after updating Pi: npm run smoke. Exit 0 = pass, 1 = fail."""
-import os, pty, re, select, struct, fcntl, termios, signal, sys, tempfile, time
+import codecs, os, pty, re, select, struct, fcntl, termios, signal, sys, tempfile, time
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 NEEDLE = os.environ.get("SMOKE_NEEDLE", "[ Sessions alt+o ]")  # override only to prove the check can fail
@@ -15,8 +15,13 @@ class Screen:
         self.cols, self.rows = cols, rows
         self.g = [[" "] * cols for _ in range(rows)]
         self.r = self.c = 0
+        self.pending = ""
 
     def feed(self, data):
+        data = self.pending + data
+        i = data.rfind("\x1b")  # an escape sequence may be split across reads: keep the unfinished tail
+        self.pending = data[i:] if i >= 0 and i > len(data) - 4096 and not self.TOKEN.fullmatch(data[i:]) and not re.fullmatch(r"\x1b\[[0-9;?<>]*[A-Za-z]", data[i:]) else ""
+        if self.pending: data = data[:i]
         for m in self.TOKEN.finditer(data):
             t = m.group(0)
             if m.group(2):
@@ -64,6 +69,7 @@ class Screen:
 class Pi:
     def __init__(self, cols, rows, agent_dir, session_dir):
         self.screen = Screen(cols, rows)
+        self.dec = codecs.getincrementaldecoder("utf8")("replace")
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             os.chdir(agent_dir)
@@ -77,7 +83,7 @@ class Pi:
             if until and until(self.screen.lines()): return True
             r, _, _ = select.select([self.fd], [], [], 0.1)
             if r:
-                try: self.screen.feed(os.read(self.fd, 65536).decode("utf8", "replace"))
+                try: self.screen.feed(self.dec.decode(os.read(self.fd, 65536)))
                 except OSError: break
         return bool(until and until(self.screen.lines()))
 
