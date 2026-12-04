@@ -8,7 +8,8 @@ import { nameSession, resolveSummarize } from "./naming.ts";
 import { planSummary, readPlan } from "./plan.ts";
 import { buildRows, deleteSessionFile } from "./sessions.ts";
 import { StatusTracker } from "./status.ts";
-import { captureTui, currentRoot, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type WrapHandle } from "./pi-internals.ts";
+import { captureTui, currentRoot, dockHeight, installDialogPatches, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type DimMode, type WrapHandle } from "./pi-internals.ts";
+import { appearanceColors, resolveColors } from "./dim.ts";
 import { BarComponent } from "./ui/bar.ts";
 import { SidebarColumn } from "./ui/sidebar.ts";
 import { SessionsModal, type ModalResult } from "./ui/sessions-modal.ts";
@@ -35,6 +36,7 @@ interface UiState {
   wrap?: WrapHandle;
   checkPending?: boolean;
   rewrapPending?: boolean;
+  unpatch?: () => void;
 }
 
 export default function (pi: ExtensionAPI): void {
@@ -43,9 +45,9 @@ export default function (pi: ExtensionAPI): void {
   let named = false;
   let ui: UiState | undefined;
 
-  const render = () => {
+  const render = (force = false) => {
     try {
-      ui?.tui?.requestRender();
+      ui?.tui?.requestRender(force);
     } catch {
       // never throw into Pi
     }
@@ -74,6 +76,7 @@ export default function (pi: ExtensionAPI): void {
     if (!ui) return;
     clearInterval(ui.timer);
     ui.dialogs.reset();
+    ui.unpatch?.();
     if (ui.wrap && ui.tui) unwrapLayoutRoot(ui.tui, ui.wrap);
     try {
       ui.ctx.ui.setWidget(WIDGET, undefined);
@@ -135,7 +138,42 @@ export default function (pi: ExtensionAPI): void {
         if (ui === s && s.sidebarActive) applyWrap(s, tui);
       }, 0);
     }
-    return s.sidebarVisible && tui.terminal.columns >= s.config.sidebarMinTerminalWidth;
+    return sidebarShown(s);
+  };
+  const sidebarShown = (s: UiState): boolean =>
+    !!s.tui && s.sidebarActive && s.sidebarVisible && s.tui.terminal.columns >= s.config.sidebarMinTerminalWidth;
+  const dialogState = (s: UiState): { dim: DimMode; popup: boolean } =>
+    !s.dialogs.isOpen() ? { dim: "none", popup: false } : s.dialogs.isOverlay() ? { dim: "all", popup: true } : { dim: "aboveDock", popup: false };
+  const startDialogStyling = (s: UiState, tui: TUI) => {
+    const colors = appearanceColors(s.ctx.ui.theme.appearance);
+    // Pi's root column: right of the sidebar, capped when wrapped; full width in the bar layout.
+    const dockWidth = () => {
+      const cols = tui.terminal.columns;
+      return s.wrap ? Math.min(cols - (sidebarShown(s) ? s.config.sidebarWidth : 0), s.config.transcriptMaxWidth) : cols;
+    };
+    s.unpatch = installDialogPatches(tui, {
+      state: () => dialogState(s),
+      colors,
+      sidebarCols: () => (s.wrap && sidebarShown(s) ? s.config.sidebarWidth : 0),
+      dimSidebar: s.config.dimSidebarOnDialog,
+      dockHeight: () => dockHeight(tui, dockWidth()),
+    });
+    void resolveColors(tui, s.ctx.ui.theme).then((c) => {
+      if (ui !== s) return;
+      Object.assign(colors, c);
+      if (s.dialogs.isOpen()) render(true);
+    });
+  };
+  /** Dialog state changed: restyle the whole frame. */
+  const dialogEvent = (f: (d: DialogTracker) => void) => {
+    try {
+      if (!ui) return;
+      const before = JSON.stringify(dialogState(ui));
+      f(ui.dialogs);
+      render(JSON.stringify(dialogState(ui)) !== before);
+    } catch {
+      // never throw into Pi
+    }
   };
 
   // Shortcuts are registered once per extension load; handlers act on the current session's state.
@@ -207,6 +245,7 @@ export default function (pi: ExtensionAPI): void {
         return new MouseRegion(bar, (e) => bar.handleMouse(e));
       }, { placement: "aboveEditor" });
       if (s.sidebarActive) startSidebar(s);
+      if (s.tui) startDialogStyling(s, s.tui);
       let last = "";
       s.timer = setInterval(() => {
         try {
@@ -250,10 +289,24 @@ export default function (pi: ExtensionAPI): void {
   });
 
   pi.on("agent_end", () => { ui?.status.agentEnd(); render(); });
-  pi.on("tool_execution_start", (e) => { ui?.status.toolStart(e.toolName); render(); });
-  pi.on("tool_execution_end", (e) => { ui?.status.toolEnd(e.toolName); render(); });
-  pi.on("ui_prompt_start", (e) => { ui?.dialogs.promptStart(e.kind); render(); });
-  pi.on("ui_prompt_end", (e) => { ui?.dialogs.promptEnd(e.kind); render(); });
+  pi.on("tool_execution_start", (e) => {
+    try {
+      ui?.status.toolStart(e.toolName);
+    } catch {
+      // never throw into Pi
+    }
+    if (e.toolName === "ask_user") dialogEvent((d) => d.askUserStart()); else render();
+  });
+  pi.on("tool_execution_end", (e) => {
+    try {
+      ui?.status.toolEnd(e.toolName);
+    } catch {
+      // never throw into Pi
+    }
+    if (e.toolName === "ask_user") dialogEvent((d) => d.askUserEnd()); else render();
+  });
+  pi.on("ui_prompt_start", (e) => dialogEvent((d) => d.promptStart(e.kind)));
+  pi.on("ui_prompt_end", (e) => dialogEvent((d) => d.promptEnd(e.kind)));
   pi.on("session_info_changed", () => render());
   pi.on("turn_end", () => render());
 }
