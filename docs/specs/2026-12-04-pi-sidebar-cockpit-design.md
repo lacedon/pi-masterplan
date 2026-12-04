@@ -41,7 +41,7 @@ And make blocking dialogs visually distinct from the main context.
 
 ## 4. Configuration
 
-File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Missing file or missing keys use defaults. Invalid values are ignored with one `notify` warning.
+File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Missing file or missing keys use defaults. Invalid values are ignored with a one-time `notify` warning (each distinct warning once per Pi process, also across `/reload` and session switches).
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -55,7 +55,7 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Miss
 | `dimSidebarOnDialog` | `true` | Dim sidebar together with the main area under a dialog |
 | `namingModel` | unset | `provider/model-id` for session naming; unset = truncate, no LLM |
 
-State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<sessionId>": "<ISO date>" } }`. Writes are atomic (temp file + rename). A corrupt file is treated as empty and backed up as `.bak`.
+State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<sessionId>": "<ISO date>" } }`. Writes are atomic (per-process temp file `<file>.<pid>.tmp` + rename) and re-read the file first, so archive changes from several Pi processes are merged. A corrupt file is treated as empty and backed up as `.bak` (the warning says when the backup could not be written).
 
 ## 5. Layout
 
@@ -65,14 +65,15 @@ State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<s
 | sidebar (32) | transcript + editor (≤120) | empty |
 ```
 
-- Fullscreen only. The plugin wraps Pi's layout root (read via `tui.getMountedRoots()[0]`, the single non-public touch point) in an `HStack` and renders Pi's main content at width `min(terminal - sidebarWidth, transcriptMaxWidth)` and draws the sidebar in the left columns.
+- Fullscreen only. The plugin wraps Pi's layout root (read from the TUI's set layout root `layoutRoot`, the single non-public touch point; no root set → fallback) in an `HStack` and renders Pi's main content at width `min(terminal - sidebarWidth, transcriptMaxWidth)` and draws the sidebar in the left columns.
 - Wider terminals: extra space stays empty on the right.
 - Sidebar hidden via toggle: transcript still capped at `transcriptMaxWidth`.
+- `layout: bar` in fullscreen uses the same wrap with the sidebar never visible, so the cap applies regardless of layout (no self-check; a failed wrap just means no cap). Regular mode: no cap.
 - Terminal narrower than `sidebarMinTerminalWidth`: the bar layout is used automatically until the terminal is wide enough again (layout entry `visible(viewport)`, no resize listener).
 
 ### 5.2 Fallback
 
-`layout: sidebar` behaves as `layout: bar`, with a one-time notice, when: Pi runs in `regular` mode; Pi's layout root cannot be read or is not a layout node; or the first-frame self-check after wrapping fails (original root restored).
+`layout: sidebar` behaves as `layout: bar`, with a one-time notice (once per Pi process), when: Pi runs in `regular` mode; Pi's layout root cannot be read or is not a layout node; or the first-frame self-check after wrapping fails (original root restored).
 
 ### 5.3 Bar layout
 
@@ -106,13 +107,13 @@ Content definitions shared by both layouts; the bar shows them in compact form (
 ### 6.2 Plan
 
 - Source: latest `task-list-state` custom session entry on the current branch (`data.state.tasks`), falling back to the latest `task_list` tool result `details.state`. The activity dock is not used for the plan (it only holds partial tasks).
-- One line per task: `✓` completed, `▸` in progress, `○` pending, `✗` blocked/cancelled. Completed tasks dimmed.
+- One line per task: `✓` completed, `▸` in progress, `○` pending, `✗` blocked/cancelled. Completed tasks in the theme's success colour (implementation choice, replaces dimming).
 - No list, or pi-power-pack absent: `no plan`.
 - Long plans: show the in-progress task with neighbours and `+N more`.
 
 ### 6.3 Status
 
-One primary line plus zero or more background lines, each with an elapsed timer (`12s`, `3m 05s`, `1h 02m`). Timer refreshes once per second only while something is running.
+One primary line plus zero or more background lines, each with an elapsed timer (`12s`, `3m 05s`, `1h 02m`). Every primary state, including `Waiting for you`, shows its elapsed time; the view refreshes every second.
 
 Primary state, highest priority first:
 
@@ -123,8 +124,8 @@ Primary state, highest priority first:
 
 Background lines (from the activity dock, if present):
 
-5. One line per sub-agent: `<title> · <activity> · <elapsed>`, where activity is a tool name or `thinking` (no waiting state is exposed).
-6. One line per running background terminal: `<title> · <elapsed>`.
+5. One line per sub-agent: `◆ <title> · <activity> <elapsed>`, where activity is a tool name or `thinking` (no waiting state is exposed).
+6. One line per running background terminal: `$ <title> <elapsed>`.
 
 Sources: Pi agent/turn/tool lifecycle events for 2–4; dialog tracking (§9) for 1; activity dock (`Symbol.for("shariq-pi-extensions/activity-dock/v1")`, keyed by `ctx.ui`, items labelled `Subagent`/`Terminal`) for 5–6. Elapsed times for 5–6 are the plugin's own first-seen timers per dock item id; dock `detail` times are stale.
 
@@ -184,6 +185,7 @@ Rendering:
 - Implemented by instance patches (never prototype) of the protected TUI methods `compositeOverlays` (dimming) and `compositeLineAt` (popup background). Feature-detected; if missing, dialogs stay unstyled.
 - Dimming ends when the dialog closes, is cancelled, or the session switches.
 - Dialog styling is fullscreen-only; in regular mode dialogs are left unstyled.
+- Known limit: after a runtime TUI mode switch via the `/settings` dialog, dialog styling is off until the next session start (the layout wrap is re-applied, the dialog patches are not).
 
 ## 10. Implementation order
 
