@@ -276,11 +276,10 @@ export default function (pi: ExtensionAPI): void {
   pi.on("agent_start", (_event, ctx) => {
     ui?.status.agentStart();
     render();
-    if (named) return;
+    if (named || !lastInput) return; // first run may be extension-started: wait for user text
     named = true;
     try {
       const text = lastInput;
-      if (!text) return;
       void nameSession(text, {
         getName: () => pi.getSessionName(),
         setName: (n) => pi.setSessionName(n),
