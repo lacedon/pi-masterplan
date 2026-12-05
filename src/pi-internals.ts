@@ -6,7 +6,8 @@ const LAYOUT_NODE = Symbol.for("@earendil-works/pi-tui/layout-node");
 const ANSI = /\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 
 export type WrapHandle = { wrapper: Component; original: Component };
-export interface WrapOptions { sidebarWidth: number; maxWidth: number; minTerminalWidth: number; isVisible: () => boolean }
+import type { SidebarPosition } from "./config.ts";
+export interface WrapOptions { sidebarWidth: number; maxWidth: number; minTerminalWidth: number; isVisible: () => boolean; position?: SidebarPosition }
 
 // Members of TuiAltScreen missing from the TUI type (pi-tui 1.8: layoutRoot private, getScreenLines() public on
 // TuiAltScreen only).
@@ -27,10 +28,13 @@ export function wrapLayoutRoot(tui: TUI, sidebar: Component, opts: WrapOptions):
     if (!isViewportTUI(tui)) return { error: "regular mode" };
     const original = currentRoot(tui);
     if (!original || typeof (original as unknown as Record<symbol, unknown>)[LAYOUT_NODE] !== "function") return { error: "layout root unavailable" };
-    const wrapper = new HStack([
-      { component: sidebar, basis: opts.sidebarWidth, grow: 0, shrink: 0, visible: (v) => opts.isVisible() && v.width >= opts.minTerminalWidth },
-      { component: original, basis: 0, grow: 1, shrink: 1, maxSize: opts.maxWidth },
-    ]);
+    const side = { component: sidebar, basis: opts.sidebarWidth, grow: 0, shrink: 0, visible: (v: { width: number }) => opts.isVisible() && v.width >= opts.minTerminalWidth };
+    const main = { component: original, basis: 0, grow: 1, shrink: 1, maxSize: opts.maxWidth };
+    // An empty filler takes the space the capped transcript leaves, pinning a right sidebar to the terminal edge.
+    const filler = { component: { render: () => [], invalidate() {} }, basis: 0, grow: 1, shrink: 1 };
+    const right = opts.position === "right";
+    // Right: the transcript asks for its cap up front and the filler gets only what is left (equal grow would split it).
+    const wrapper = new HStack(right ? [{ ...main, basis: opts.maxWidth, grow: 0 }, filler, side] : [side, main]);
     tui.setLayoutRoot(wrapper);
     return { wrapper, original };
   } catch {
@@ -46,13 +50,16 @@ export function unwrapLayoutRoot(tui: TUI, handle: WrapHandle): void {
   }
 }
 
-/** After a rendered frame: one screen line per terminal row and the sidebar button inside cols 0..sidebarWidth. */
-export function selfCheck(tui: TUI, sidebarWidth: number): boolean {
+/** After a rendered frame: one screen line per terminal row and the sidebar button inside the sidebar's columns. */
+export function selfCheck(tui: TUI, sidebarWidth: number, position: SidebarPosition = "left"): boolean {
   try {
     if (!isViewportTUI(tui)) return false;
     const lines = internal(tui).getScreenLines?.() ?? [];
     if (lines.length !== tui.terminal.rows) return false;
-    return lines.some((l) => l.replace(ANSI, "").slice(0, sidebarWidth).includes("[ Sessions "));
+    return lines.some((l) => {
+      const plain = l.replace(ANSI, "");
+      return (position === "right" ? plain.slice(-sidebarWidth) : plain.slice(0, sidebarWidth)).includes("[ Sessions ");
+    });
   } catch {
     return false;
   }
@@ -65,8 +72,9 @@ export type DimMode = "none" | "all" | "aboveDock";
 export interface DialogPatchOptions {
   state: () => { dim: DimMode; popup: boolean };
   colors: DialogColors;
-  /** columns of the sidebar at the left edge, 0 when not shown */
+  /** columns of the sidebar at the sidebarPosition edge, 0 when not shown */
   sidebarCols: () => number;
+  sidebarPosition?: SidebarPosition;
   dimSidebar: boolean;
   /** rows of Pi's input dock; undefined (unknown) → nothing dimmed in `aboveDock` */
   dockHeight: () => number | undefined;
@@ -110,6 +118,10 @@ export function installDialogPatches(tui: TUI, opts: DialogPatchOptions): () => 
     if (IMAGE.test(line)) return line;
     const d = (l: string) => dimLine(l, opts.colors.base, 0.5, opts.truecolor);
     if (cols <= 0) return d(line);
+    if (opts.sidebarPosition === "right") {
+      const main = Math.max(0, width - cols);
+      return d(sliceByColumn(line, 0, main, true)) + sliceByColumn(line, main, cols, true);
+    }
     return sliceByColumn(line, 0, cols, true) + d(sliceByColumn(line, cols, Math.max(0, width - cols), true));
   };
   const undoOverlays = patch(t, "compositeOverlays", (orig) => function (this: unknown, ...args: never[]) {

@@ -126,3 +126,20 @@ test("dockHeight reads Pi's last layout of tui.children[1..]", () => {
   fake.tui.renderNow(true);
   assert.equal(dockHeight(fake.tui), 5);
 });
+
+test("dimSidebar false, sidebar on the right: last sidebar columns unchanged, rest dimmed", () => {
+  const fake = createFakeTui(40, ROWS);
+  fake.tui.setLayoutRoot({ render: (w: number) => Array.from({ length: ROWS }, () => `${FG}${"B".repeat(w - 10)}${FG}${"S".repeat(10)}\x1b[0m`), invalidate() {} });
+  fake.tui.start();
+  installDialogPatches(fake.tui, {
+    state: () => ({ dim: "all", popup: false }),
+    colors: { base: { r: 0, g: 0, b: 0 }, popup: { r: 48, g: 48, b: 56 } },
+    sidebarCols: () => 10, sidebarPosition: "right", dimSidebar: false, dockHeight: () => 0, truecolor: true,
+  });
+  fake.tui.renderNow(true);
+  for (const l of fake.tui.getScreenLines()) {
+    const side = l.slice(l.lastIndexOf(FG));
+    assert.ok(side.includes("S".repeat(10)) && !side.includes(DIMMED) && !side.includes("\x1b[2m"), JSON.stringify(l));
+    assert.ok(l.slice(0, l.lastIndexOf(FG)).includes(DIMMED), JSON.stringify(l));
+  }
+});

@@ -3,9 +3,11 @@ import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 export type Layout = "sidebar" | "bar";
+export type SidebarPosition = "left" | "right";
 
 export interface CockpitConfig {
   layout: Layout;
+  sidebarPosition: SidebarPosition;
   transcriptMaxWidth: number;
   sidebarWidth: number;
   sidebarMinTerminalWidth: number;
@@ -18,6 +20,7 @@ export interface CockpitConfig {
 
 export const DEFAULT_CONFIG: CockpitConfig = {
   layout: "sidebar",
+  sidebarPosition: "right",
   transcriptMaxWidth: 120,
   sidebarWidth: 32,
   sidebarMinTerminalWidth: 100,
@@ -35,6 +38,7 @@ const posInt = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v
 const str = (v: unknown) => typeof v === "string" && v.length > 0;
 const validators: Record<keyof CockpitConfig, (v: unknown) => boolean> = {
   layout: (v) => v === "sidebar" || v === "bar",
+  sidebarPosition: (v) => v === "left" || v === "right",
   transcriptMaxWidth: posInt,
   sidebarWidth: posInt,
   sidebarMinTerminalWidth: posInt,

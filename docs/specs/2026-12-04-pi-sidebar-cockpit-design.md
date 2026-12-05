@@ -19,7 +19,7 @@ And make blocking dialogs visually distinct from the main context.
 
 ### In scope
 
-1. Two layouts showing the same information: a left sidebar (session name, plan, live status, sessions button) and a bordered bar above the editor (§5.3).
+1. Two layouts showing the same information: a sidebar on the right (default) or left (session name, plan, live status, sessions button) and a bordered bar above the editor (§5.3).
 2. Automatic session naming after the first user message.
 3. Sessions modal: list, switch, archive/unarchive, delete.
 4. Dialog styling: overlay prompts (`ask_user`, other blocking `custom` overlays) get a dimmed background + distinct popup background; inline built-in prompts get the area above them dimmed (§9).
@@ -48,6 +48,7 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Miss
 | `layout` | `sidebar` | `sidebar` or `bar` |
 | `transcriptMaxWidth` | `120` | Max columns for transcript and editor |
 | `sidebarWidth` | `32` | Sidebar columns |
+| `sidebarPosition` | `right` | `right`: sidebar pinned to the right terminal edge; `left`: sidebar at the left edge |
 | `sidebarMinTerminalWidth` | `100` | Below this terminal width the sidebar layout switches to the bar |
 | `sidebarVisible` | `true` | Visible on start |
 | `toggleSidebarKey` | `alt+s` | Sidebar layout: show/hide sidebar. Bar layout: collapse/expand bar |
@@ -65,8 +66,9 @@ State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<s
 | sidebar (32) | transcript + editor (≤120) | empty |
 ```
 
-- Fullscreen only. The plugin wraps Pi's layout root (read from the TUI's set layout root `layoutRoot`, the single non-public touch point; no root set → fallback) in an `HStack` and renders Pi's main content at width `min(terminal - sidebarWidth, transcriptMaxWidth)` and draws the sidebar in the left columns.
-- Wider terminals: extra space stays empty on the right.
+- Fullscreen only. The plugin wraps Pi's layout root (read from the TUI's set layout root `layoutRoot`, the single non-public touch point; no root set → fallback) in an `HStack` and renders Pi's main content at width `min(terminal - sidebarWidth, transcriptMaxWidth)` and draws the sidebar at the `sidebarPosition` edge.
+- `right` (default): `| transcript (≤ cap) | empty | sidebar |` — the sidebar is pinned to the terminal's right edge; extra space sits between transcript and sidebar.
+- `left`: `| sidebar | transcript (≤ cap) | empty |` — extra space stays empty on the right.
 - Sidebar hidden via toggle: transcript still capped at `transcriptMaxWidth`.
 - `layout: bar` in fullscreen uses the same wrap with the sidebar never visible, so the cap applies regardless of layout (no self-check; a failed wrap just means no cap). Regular mode: no cap.
 - Terminal narrower than `sidebarMinTerminalWidth`: the bar layout is used automatically until the terminal is wide enough again (layout entry `visible(viewport)`, no resize listener).

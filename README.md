@@ -7,7 +7,7 @@ A Pi coding agent package that shows, at a glance and without reading the transc
 ## Features
 
 - **Two layouts** showing the same information:
-  - left sidebar (session name, plan, live status, sessions button);
+  - sidebar on the right (default) or left (session name, plan, live status, sessions button);
   - bordered bar above the editor (public API only, implemented first; collapsed by default, expandable).
 - **Session name** with automatic naming after the first user message (never delays the reply; a name you set with `/name` is kept).
 - **Plan** read from the pi-power-pack `task_list`, with done/pending/in-progress/blocked markers.
@@ -48,6 +48,7 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json`. A missing file or missing keys use 
 | `layout` | `sidebar` | `sidebar` or `bar` |
 | `transcriptMaxWidth` | `120` | Max columns for transcript and editor |
 | `sidebarWidth` | `32` | Sidebar columns |
+| `sidebarPosition` | `right` | `right`: sidebar pinned to the right terminal edge; `left`: sidebar at the left edge |
 | `sidebarMinTerminalWidth` | `100` | Below this terminal width the sidebar layout switches to the bar |
 | `sidebarVisible` | `true` | Visible on start |
 | `toggleSidebarKey` | `alt+s` | Sidebar layout: show/hide sidebar. Bar layout: collapse/expand bar |

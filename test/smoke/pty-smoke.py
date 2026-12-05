@@ -109,9 +109,10 @@ def check(ok, msg):
     print(("PASS " if ok else "FAIL ") + msg)
     if not ok: failures.append(msg)
 
-def sidebar_ok(lines):
-    left = [l[:32] for l in lines]
-    return any("New session" in l for l in left) and sum(NEEDLE in l[:32] for l in lines) == 1
+def side(l, where): return l[:32] if where == "left" else l[len(l) - 32:]  # sidebarWidth 32; lines are full width
+
+def sidebar_ok(lines, where="right"):
+    return any("New session" in side(l, where) for l in lines) and sum(NEEDLE in side(l, where) for l in lines) == 1
 
 def write_session(sess, cwd):
     """A session file with one user message in the isolated session dir (Pi writes none until a reply)."""
@@ -139,7 +140,7 @@ def run(cols, rows, body, config=None, session=False):
 def dump(pi): print("\n".join(l.rstrip() for l in pi.screen.lines()))  # diagnostics
 
 def wide(pi):
-    check(pi.pump(15, sidebar_ok), f"160x45: 'New session' and '{NEEDLE}' left of col 32")
+    check(pi.pump(15, sidebar_ok), f"160x45: 'New session' and '{NEEDLE}' in the last 32 cols (default right)")
     pi.send("/reload\r")
     reloaded = pi.pump(30, lambda L: any("Reloaded" in l for l in L))
     check(reloaded, "/reload: 'Reloaded' shown")
@@ -167,8 +168,12 @@ def bar_layout(pi):
     if not ok: dump(pi)
     check(ok, "bar layout 160x45: nothing right of col 120 (transcriptMaxWidth)")
 
+def left(pi):
+    check(pi.pump(15, lambda L: sidebar_ok(L, "left")), f"sidebarPosition left 160x45: '{NEEDLE}' in the first 32 cols")
+
 for name, cols, rows, body, opts in [("160x45", 160, 45, wide, {"session": True}), ("90x40", 90, 40, narrow, {}),
-                                     ("bar layout", 160, 45, bar_layout, {"config": {"layout": "bar"}})]:
+                                     ("bar layout", 160, 45, bar_layout, {"config": {"layout": "bar"}}),
+                                     ("left", 160, 45, left, {"config": {"sidebarPosition": "left"}})]:
     code = run(cols, rows, body, **opts)
     check(code == 0, f"{name}: clean exit after ctrl+c x2 (exit code {code})")
 print("SMOKE", "FAIL: " + "; ".join(failures) if failures else "PASS")

@@ -39,3 +39,11 @@ test("namingModel must be provider/model-id", () => {
   assert.equal(r.config.namingModel, undefined);
   assert.equal(r.warnings.length, 1);
 });
+
+test("sidebarPosition: right by default, left accepted, other values warned", () => {
+  assert.equal(DEFAULT_CONFIG.sidebarPosition, "right");
+  assert.equal(loadConfig(file('{"sidebarPosition": "left"}')).config.sidebarPosition, "left");
+  const bad = loadConfig(file('{"sidebarPosition": "top"}'));
+  assert.equal(bad.config.sidebarPosition, "right");
+  assert.equal(bad.warnings.length, 1);
+});

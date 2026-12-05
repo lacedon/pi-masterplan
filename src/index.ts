@@ -114,7 +114,7 @@ export default function (pi: ExtensionAPI): void {
     const c = s.config;
     const r = wrapLayoutRoot(tui, s.sidebar, {
       sidebarWidth: c.sidebarWidth, maxWidth: c.transcriptMaxWidth, minTerminalWidth: c.sidebarMinTerminalWidth,
-      isVisible: () => s.sidebarActive && s.sidebarVisible,
+      isVisible: () => s.sidebarActive && s.sidebarVisible, position: c.sidebarPosition,
     });
     if ("error" in r) return s.sidebarActive ? fallback(s, r.error) : undefined; // bar layout: just no width cap
     s.wrap = r;
@@ -132,7 +132,7 @@ export default function (pi: ExtensionAPI): void {
         if (!s.checkPending) return;
         s.checkPending = false;
         setTimeout(() => {
-          if (ui === s && s.wrap && !selfCheck(tui, s.config.sidebarWidth)) fallback(s, "self-check failed");
+          if (ui === s && s.wrap && !selfCheck(tui, s.config.sidebarWidth, s.config.sidebarPosition)) fallback(s, "self-check failed");
         }, 0);
       },
     });
@@ -167,6 +167,7 @@ export default function (pi: ExtensionAPI): void {
       state: () => dialogState(s),
       colors,
       sidebarCols: () => (s.wrap && sidebarShown(s) ? s.config.sidebarWidth : 0),
+      sidebarPosition: s.config.sidebarPosition,
       dimSidebar: s.config.dimSidebarOnDialog,
       dockHeight: dock,
       truecolor: getTerminalColorMode() === "truecolor",

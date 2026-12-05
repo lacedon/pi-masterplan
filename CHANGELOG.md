@@ -4,7 +4,7 @@
 
 ### Added
 
-- Left sidebar (fullscreen mode) and bordered bar above the editor showing session name, plan, live status and a sessions button; narrow terminals fall back to the bar.
+- Sidebar (fullscreen mode), pinned to the right edge by default or on the left (`sidebarPosition`), and bordered bar above the editor showing session name, plan, live status and a sessions button; narrow terminals fall back to the bar.
 - Automatic session naming after the first user message (optional `namingModel`; a name set with `/name` is kept).
 - Plan from the pi-power-pack `task_list`; live status with timers, sub-agents and background terminals.
 - Sessions modal (`alt+o`, `/cockpit-sessions`): switch, archive/unarchive, delete with confirmation.

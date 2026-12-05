@@ -167,3 +167,44 @@ test("no layout root set: wrap errors instead of wrapping the first child", () =
   assert.deepEqual(r, { error: "layout root unavailable" });
   assert.equal(currentRoot(tui), undefined);
 });
+
+function setupRight(cols: number, rows = 40) {
+  const fake = createFakeTui(cols, rows);
+  const root = new VStack([{ component: new Text("", 0, 0), basis: 0, grow: 1, minSize: 0 }, { component: probe, basis: "auto" }]);
+  fake.tui.setLayoutRoot(root);
+  let visible = true;
+  const sidebar = new SidebarColumn(() => view(), theme, { sessionsKey: "alt+o", onSessionsClick: () => {}, height: () => fake.tui.terminal.rows });
+  const handle = wrapLayoutRoot(fake.tui, sidebar, { sidebarWidth: 32, maxWidth: 120, minTerminalWidth: 100, isVisible: () => visible, position: "right" });
+  fake.tui.start();
+  const rootRow = () => fake.screen().find((l) => l.includes("R"))!;
+  return { ...fake, handle, rootRow, setVisible: (b: boolean) => { visible = b; } };
+}
+
+test("right at 200: root cols 0–119, empty 120–167, sidebar pinned to cols 168–199", () => {
+  const { screen, rootRow, tui } = setupRight(200);
+  const r = rootRow();
+  assert.equal(r.indexOf("R"), 0);
+  assert.equal(r.slice(0, 120), "R".repeat(120));
+  const s = screen();
+  for (const l of s) assert.equal(l.slice(120, 168).trim(), "");
+  assert.ok(s.some((l) => l.slice(168).includes("New session")));
+  assert.equal(s[39].slice(168).trim(), "[ Sessions alt+o ]");
+  assert.equal(selfCheck(tui, 32, "right"), true);
+  assert.equal(selfCheck(tui, 32, "left"), false);
+});
+
+test("right at 140: root cols 0–107, sidebar cols 108–139", () => {
+  const { screen, rootRow } = setupRight(140);
+  const r = rootRow();
+  assert.equal(r.slice(0, 108), "R".repeat(108));
+  assert.equal(r[108], " ");
+  assert.equal(screen()[39].slice(108).trim(), "[ Sessions alt+o ]");
+});
+
+test("right, toggled off: root at col 0 capped at 120, nothing on the right", () => {
+  const { screen, rootRow, setVisible, tui } = setupRight(200);
+  setVisible(false);
+  tui.requestRender(true);
+  assert.equal(rootRow().trimEnd().length, 120);
+  for (const l of screen()) assert.equal(l.slice(120).trim(), "");
+});
