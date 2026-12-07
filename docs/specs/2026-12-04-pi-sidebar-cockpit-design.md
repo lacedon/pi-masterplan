@@ -115,14 +115,15 @@ Content definitions shared by both layouts; the bar shows them in compact form (
 
 ### 6.3 Status
 
-One primary line plus zero or more background lines, each with an elapsed timer (`12s`, `3m 05s`, `1h 02m`). Every primary state, including `Waiting for you`, shows its elapsed time; the view refreshes every second.
+One primary line plus zero or more background lines, each with an elapsed timer (`12s`, `3m 05s`, `1h 02m`). Every primary state, including `Done`, shows its elapsed time; the view refreshes every second.
 
 Primary state, highest priority first:
 
-1. `Waiting for your answer` — a blocking dialog is open.
+1. `Waiting for you` — a blocking dialog (modal, `ask_user`) is open.
 2. `Running <tool>` — tool name only, no arguments.
 3. `Thinking` — model is generating/reasoning.
-4. `Waiting for you` — agent turn ended, idle.
+4. `Waiting for you` — turn ended with an open question. Pi has no signal for this, so it is a guess: the last non-empty line of the run's final assistant message ends with `?`.
+5. `Done` — turn ended, nothing awaits the user.
 
 Background lines (from the activity dock, if present):
 

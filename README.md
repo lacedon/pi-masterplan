@@ -11,7 +11,7 @@ A Pi coding agent package that shows, at a glance and without reading the transc
   - bordered bar above the editor (public API only, implemented first; collapsed by default, expandable).
 - **Session name** with automatic naming after the first user message (never delays the reply; a name you set with `/name` is kept).
 - **Plan** read from the pi-power-pack `task_list`, with done/pending/in-progress/blocked markers.
-- **Live status** with timers: waiting for your answer, running a tool, thinking, waiting for you, plus sub-agents and background terminals.
+- **Live status** with timers: waiting for you (open dialog or a question at the end of the turn), running a tool, thinking, done, plus sub-agents and background terminals.
 - **Sessions modal** for the current project: switch, archive/unarchive, delete (with confirmation).
 - **Dialog styling**: `ask_user` popups get a dimmed background and their own popup background; for Pi built-in prompts (`confirm`, `select`, `input`, `editor`) the area above the prompt is dimmed.
 - Transcript max width cap (fullscreen mode only).

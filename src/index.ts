@@ -7,7 +7,7 @@ import { DockReader } from "./dock.ts";
 import { nameSession, resolveSummarize } from "./naming.ts";
 import { planSummary, readPlan } from "./plan.ts";
 import { buildRows, deleteSessionFile } from "./sessions.ts";
-import { StatusTracker } from "./status.ts";
+import { StatusTracker, endsWithQuestion, lastAssistantText } from "./status.ts";
 import { currentRoot, dockHeight, installDialogPatches, selfCheck, unwrapLayoutRoot, wrapLayoutRoot, type DimMode, type WrapHandle } from "./pi-internals.ts";
 import { appearanceColors, resolveColors } from "./dim.ts";
 import { BarComponent } from "./ui/bar.ts";
@@ -303,7 +303,14 @@ export default function (pi: ExtensionAPI): void {
     }
   });
 
-  pi.on("agent_end", () => { ui?.status.agentEnd(); render(); });
+  pi.on("agent_end", (e) => {
+    try {
+      ui?.status.agentEnd(endsWithQuestion(lastAssistantText(e.messages)));
+    } catch {
+      ui?.status.agentEnd();
+    }
+    render();
+  });
   pi.on("tool_execution_start", (e) => {
     try {
       ui?.status.toolStart(e.toolName);

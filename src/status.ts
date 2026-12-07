@@ -1,9 +1,28 @@
-export type PrimaryKind = "dialog" | "tool" | "thinking" | "idle";
+export type PrimaryKind = "dialog" | "tool" | "thinking" | "question" | "idle";
 
-const LABELS = { thinking: "Thinking", idle: "Waiting for you" };
+const LABELS = { dialog: "Waiting for you", question: "Waiting for you", thinking: "Thinking", idle: "Done" };
+
+/** Guess at an open question: the last non-empty line ends with "?" (markdown emphasis and spaces ignored). */
+export function endsWithQuestion(text: string): boolean {
+  const last = text.split("\n").map((l) => l.replace(/[\s*_`]+$/, "")).filter(Boolean).pop();
+  return last?.endsWith("?") ?? false;
+}
+
+/** Text of the last assistant message of a run (agent_end messages); "" when there is none. */
+export function lastAssistantText(messages: readonly unknown[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as { role?: unknown; content?: unknown };
+    if (m?.role !== "assistant") continue;
+    if (typeof m.content === "string") return m.content;
+    if (!Array.isArray(m.content)) return "";
+    return m.content.filter((c) => c?.type === "text" && typeof c.text === "string").map((c) => c.text).join("\n");
+  }
+  return "";
+}
 
 export class StatusTracker {
   private running = false;
+  private question = false; // the last run ended with an open question
   private tools: string[] = []; // started, still running, in start order
   private kind: PrimaryKind = "idle";
   private since: number;
@@ -14,8 +33,8 @@ export class StatusTracker {
     this.since = now();
   }
 
-  agentStart(): void { this.running = true; }
-  agentEnd(): void { this.running = false; this.tools = []; }
+  agentStart(): void { this.running = true; this.question = false; }
+  agentEnd(question = false): void { this.running = false; this.tools = []; this.question = question; }
   toolStart(toolName: string): void { this.tools.push(toolName); }
   toolEnd(toolName: string): void {
     const i = this.tools.lastIndexOf(toolName);
@@ -25,14 +44,12 @@ export class StatusTracker {
   primary(dialogOpen: boolean): { kind: PrimaryKind; label: string; since: number } {
     this.touch(dialogOpen ? "dialog" : this.base());
     const kind = this.kind;
-    const label = kind === "dialog" ? "Waiting for your answer"
-      : kind === "tool" ? `Running ${this.tools[this.tools.length - 1]}`
-      : LABELS[kind];
+    const label = kind === "tool" ? `Running ${this.tools[this.tools.length - 1]}` : LABELS[kind];
     return { kind, label, since: this.since };
   }
 
   private base(): PrimaryKind {
-    return this.tools.length ? "tool" : this.running ? "thinking" : "idle";
+    return this.tools.length ? "tool" : this.running ? "thinking" : this.question ? "question" : "idle";
   }
 
   private touch(kind: PrimaryKind): void {
