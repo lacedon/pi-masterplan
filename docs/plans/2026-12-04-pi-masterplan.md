@@ -1,19 +1,19 @@
-# pi-sidebar-cockpit Implementation Plan
+# pi-masterplan Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A Pi package that adds a bar/sidebar cockpit (session name, plan, live status, sessions modal) and dialog styling to Pi's TUI.
+**Goal:** A Pi package that adds a bar/masterplan (session name, plan, live status, sessions modal) and dialog styling to Pi's TUI.
 
 **Architecture:** Pure state modules (config, archive store, naming, plan reader, status/dialog trackers, dock reader) feed shared section renderers. Two views consume them: a bar widget above the editor (public API) and a sidebar column that wraps Pi's fullscreen layout root. All Pi-internal touch points live in one module (`src/pi-internals.ts`), are feature-detected, and fall back to the bar or to unstyled dialogs.
 
 **Tech Stack:** TypeScript (ESM), Node >= 26 (native type stripping for tests), `node:test` + `node:assert/strict`, `tsc --noEmit` for types. Host packages `@earendil-works/pi-coding-agent` and `@earendil-works/pi-tui` 1.8.x as `peerDependencies: "*"` and `devDependencies` (tests/types only). No runtime dependencies.
 
-**Spec:** `docs/specs/2026-12-04-pi-sidebar-cockpit-design.md` (read fully). **Spike findings:** `docs/spikes/2026-12-04-spike-findings.md` (source line refs, recommended techniques). Throwaway prototypes from the spikes are in `/tmp/psc-spikes/` (may be gone; findings describe them).
+**Spec:** `docs/specs/2026-12-04-pi-masterplan-design.md` (read fully). **Spike findings:** `docs/spikes/2026-12-04-spike-findings.md` (source line refs, recommended techniques). Throwaway prototypes from the spikes are in `/tmp/psc-spikes/` (may be gone; findings describe them).
 
 ## Global Constraints
 
 - Pi 1.8.x. Host packages never in `dependencies` (packages.md: duplicate classes).
-- Config file `~/.pi/agent/pi-sidebar-cockpit.json` via `getAgentDir()`; state file `~/.pi/agent/pi-sidebar-cockpit.state.json`.
+- Config file `~/.pi/agent/pi-masterplan.json` via `getAgentDir()`; state file `~/.pi/agent/pi-masterplan.state.json`.
 - Defaults: `layout: "sidebar"`, `transcriptMaxWidth: 120`, `sidebarWidth: 32`, `sidebarMinTerminalWidth: 100`, `sidebarVisible: true`, `toggleSidebarKey: "alt+s"`, `sessionsKey: "alt+o"`, `dimSidebarOnDialog: true`, `namingModel: undefined`.
 - Session name max 120 characters, single line. Naming model timeout 15 s.
 - Plan glyphs: `✓` completed, `▸` in_progress, `○` pending, `✗` blocked/cancelled. Empty plan text: `no plan`. Unnamed session text: `New session`.
@@ -71,11 +71,11 @@ test/smoke/pty-smoke.py  PTY smoke test of `pi -e .` (compat check)
 **Interfaces:**
 - Produces:
   - `type Layout = "sidebar" | "bar"`
-  - `interface CockpitConfig { layout: Layout; transcriptMaxWidth: number; sidebarWidth: number; sidebarMinTerminalWidth: number; sidebarVisible: boolean; toggleSidebarKey: string; sessionsKey: string; dimSidebarOnDialog: boolean; namingModel?: string }`
-  - `const DEFAULT_CONFIG: CockpitConfig`
-  - `function configPath(): string` → `join(getAgentDir(), "pi-sidebar-cockpit.json")`
-  - `function statePath(): string` → `join(getAgentDir(), "pi-sidebar-cockpit.state.json")`
-  - `function loadConfig(file?: string): { config: CockpitConfig; warnings: string[] }`
+  - `interface MasterplanConfig { layout: Layout; transcriptMaxWidth: number; sidebarWidth: number; sidebarMinTerminalWidth: number; sidebarVisible: boolean; toggleSidebarKey: string; sessionsKey: string; dimSidebarOnDialog: boolean; namingModel?: string }`
+  - `const DEFAULT_CONFIG: MasterplanConfig`
+  - `function configPath(): string` → `join(getAgentDir(), "pi-masterplan.json")`
+  - `function statePath(): string` → `join(getAgentDir(), "pi-masterplan.state.json")`
+  - `function loadConfig(file?: string): { config: MasterplanConfig; warnings: string[] }`
 
 - [ ] **Step 1: Scaffold.** `package.json`: `"type": "module"`, `"keywords": ["pi-package"]`, `"pi": { "extensions": ["./src/index.ts"] }`, `"engines": { "node": ">=26" }`, scripts `"test": "node --test test/*.test.ts"`, `"check": "tsc --noEmit"`. `peerDependencies` and `devDependencies`: `@earendil-works/pi-coding-agent`, `@earendil-works/pi-tui` (`"*"` / `"^1.8.0"`), dev `typescript`, `@types/node`. `tsconfig.json`: `strict`, `module`/`moduleResolution` `nodenext`, `allowImportingTsExtensions`, `noEmit`, `verbatimModuleSyntax`, `erasableSyntaxOnly` (Node type stripping: no enums, no parameter properties). Relative imports use `.ts` extensions. Run `npm install`.
 
@@ -211,8 +211,8 @@ test/smoke/pty-smoke.py  PTY smoke test of `pi -e .` (compat check)
 **Interfaces:**
 - Consumes: Tasks 1–5.
 - Produces:
-  - `interface CockpitView { sessionName: string; plan: PlanTask[] | undefined; primary: { label: string; since: number }; background: DockItem[]; now: number }`
-  - `type ViewSource = () => CockpitView`
+  - `interface MasterplanView { sessionName: string; plan: PlanTask[] | undefined; primary: { label: string; since: number }; background: DockItem[]; now: number }`
+  - `type ViewSource = () => MasterplanView`
   - `sessionSection(view, width, theme, maxLines): string[]`, `planSection(view, width, theme, maxLines): string[]`, `statusSection(view, width, theme): string[]` — styled with theme tokens (`accent`, `muted`, `dim`, `success`, `warning`), each line truncated with `truncateToWidth`.
   - `class BarComponent implements Component { constructor(source: ViewSource, theme: Theme, opts: { sessionsKey: string; onSessionsClick: () => void }); expanded: boolean; render(width: number): string[]; invalidate(): void }`
   - `createFakeTui(cols: number, rows: number): { tui: TuiAltScreen; screen(): string[]; resize(cols, rows): void; mouse(...) }` — port of the spike harness (`/tmp/psc-spikes/a-layout.mjs`; findings §1 "Proof").
@@ -224,7 +224,7 @@ test/smoke/pty-smoke.py  PTY smoke test of `pi -e .` (compat check)
   - **`bar at narrow width`**: width 40 → every line `visibleWidth === 40`, button rendered as `[alt+o]`, name truncated with `…`.
   - a section throwing → that segment renders `—`, no throw.
 - [ ] **Step 2: Run** → FAIL. **Step 3: Implement** sections and bar. Button click in fullscreen: wrap the button segment's row in `MouseRegion` only if trivial; otherwise rely on the key (sidebar has the clickable button, Task 8).
-- [ ] **Step 4: Wire in `src/index.ts`** (TUI mode only): on `session_start` load config (notify warnings once), create trackers, `ctx.ui.setWidget("pi-sidebar-cockpit", (tui, theme) => new BarComponent(...), { placement: "aboveEditor" })`; route events `agent_start/agent_end/tool_execution_start/tool_execution_end/ui_prompt_start/ui_prompt_end/session_info_changed/turn_end` to trackers and `tui.requestRender()`; 1 s `setInterval` only while primary is not idle or dock has items; `registerShortcut(config.toggleSidebarKey)` toggles `expanded`; on `session_shutdown` clear interval, `dialogs.reset()`, remove widget. View source reads `pi.getSessionName()`, `readPlan(ctx.sessionManager.getBranch())`, `dockReader.read(ctx.ui)`.
+- [ ] **Step 4: Wire in `src/index.ts`** (TUI mode only): on `session_start` load config (notify warnings once), create trackers, `ctx.ui.setWidget("pi-masterplan", (tui, theme) => new BarComponent(...), { placement: "aboveEditor" })`; route events `agent_start/agent_end/tool_execution_start/tool_execution_end/ui_prompt_start/ui_prompt_end/session_info_changed/turn_end` to trackers and `tui.requestRender()`; 1 s `setInterval` only while primary is not idle or dock has items; `registerShortcut(config.toggleSidebarKey)` toggles `expanded`; on `session_shutdown` clear interval, `dialogs.reset()`, remove widget. View source reads `pi.getSessionName()`, `readPlan(ctx.sessionManager.getBranch())`, `dockReader.read(ctx.ui)`.
 - [ ] **Step 5: Run** `npm test && npm run check` → PASS. Manual: `pi -e .` → bar visible, status changes while the agent works, `alt+s` expands.
 - [ ] **Step 6: Commit** `feat: bar layout`
 

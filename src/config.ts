@@ -5,7 +5,7 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 export type Layout = "sidebar" | "bar";
 export type SidebarPosition = "left" | "right";
 
-export interface CockpitConfig {
+export interface MasterplanConfig {
   layout: Layout;
   sidebarPosition: SidebarPosition;
   transcriptMaxWidth: number;
@@ -18,7 +18,7 @@ export interface CockpitConfig {
   namingModel?: string;
 }
 
-export const DEFAULT_CONFIG: CockpitConfig = {
+export const DEFAULT_CONFIG: MasterplanConfig = {
   layout: "sidebar",
   sidebarPosition: "right",
   transcriptMaxWidth: 120,
@@ -31,12 +31,12 @@ export const DEFAULT_CONFIG: CockpitConfig = {
   namingModel: undefined,
 };
 
-export const configPath = (): string => join(getAgentDir(), "pi-sidebar-cockpit.json");
-export const statePath = (): string => join(getAgentDir(), "pi-sidebar-cockpit.state.json");
+export const configPath = (): string => join(getAgentDir(), "pi-masterplan.json");
+export const statePath = (): string => join(getAgentDir(), "pi-masterplan.state.json");
 
 const posInt = (v: unknown) => typeof v === "number" && Number.isInteger(v) && v > 0;
 const str = (v: unknown) => typeof v === "string" && v.length > 0;
-const validators: Record<keyof CockpitConfig, (v: unknown) => boolean> = {
+const validators: Record<keyof MasterplanConfig, (v: unknown) => boolean> = {
   layout: (v) => v === "sidebar" || v === "bar",
   sidebarPosition: (v) => v === "left" || v === "right",
   transcriptMaxWidth: posInt,
@@ -49,8 +49,8 @@ const validators: Record<keyof CockpitConfig, (v: unknown) => boolean> = {
   namingModel: (v) => typeof v === "string" && /^[^/]+\/.+$/.test(v),
 };
 
-export function loadConfig(file: string = configPath()): { config: CockpitConfig; warnings: string[] } {
-  const config: CockpitConfig = { ...DEFAULT_CONFIG };
+export function loadConfig(file: string = configPath()): { config: MasterplanConfig; warnings: string[] } {
+  const config: MasterplanConfig = { ...DEFAULT_CONFIG };
   const warnings: string[] = [];
   let raw: unknown;
   try {
@@ -65,7 +65,7 @@ export function loadConfig(file: string = configPath()): { config: CockpitConfig
   }
   for (const [key, value] of Object.entries(raw)) {
     if (!Object.hasOwn(validators, key)) continue;
-    const k = key as keyof CockpitConfig;
+    const k = key as keyof MasterplanConfig;
     if (validators[k](value)) (config as unknown as Record<string, unknown>)[k] = value;
     else warnings.push(`${file}: invalid value for "${key}", ignored`);
   }

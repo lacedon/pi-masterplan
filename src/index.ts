@@ -1,7 +1,7 @@
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getTerminalColorMode, isViewportTUI, MouseRegion, type KeyId, type TUI } from "@earendil-works/pi-tui";
 import { ArchiveStore } from "./archive-store.ts";
-import { loadConfig, statePath, type CockpitConfig } from "./config.ts";
+import { loadConfig, statePath, type MasterplanConfig } from "./config.ts";
 import { DialogTracker } from "./dialogs.ts";
 import { DockReader } from "./dock.ts";
 import { nameSession, resolveSummarize } from "./naming.ts";
@@ -13,10 +13,10 @@ import { appearanceColors, resolveColors } from "./dim.ts";
 import { BarComponent } from "./ui/bar.ts";
 import { SidebarColumn } from "./ui/sidebar.ts";
 import { SessionsModal, type ModalResult } from "./ui/sessions-modal.ts";
-import { countsText, type CockpitView } from "./ui/sections.ts";
+import { countsText, type MasterplanView } from "./ui/sections.ts";
 
-const WIDGET = "pi-sidebar-cockpit";
-const NOTIFIED = Symbol.for("pi-sidebar-cockpit/notified");
+const WIDGET = "pi-masterplan";
+const NOTIFIED = Symbol.for("pi-masterplan/notified");
 
 /** Each distinct warning once per process (survives /reload and session switches). */
 function warnOnce(ctx: ExtensionContext, msg: string): void {
@@ -28,7 +28,7 @@ function warnOnce(ctx: ExtensionContext, msg: string): void {
 }
 
 interface UiState {
-  config: CockpitConfig;
+  config: MasterplanConfig;
   ctx: ExtensionContext;
   status: StatusTracker;
   dialogs: DialogTracker;
@@ -65,13 +65,13 @@ export default function (pi: ExtensionAPI): void {
   // switchSession only exists on command contexts, so shortcut/click dispatch the command.
   const openSessions = () => {
     try {
-      pi.sendUserMessage("/cockpit-sessions", { expandPromptTemplates: true });
+      pi.sendUserMessage("/masterplan-sessions", { expandPromptTemplates: true });
     } catch {
       // never throw into Pi
     }
   };
 
-  const view = (s: UiState): CockpitView => {
+  const view = (s: UiState): MasterplanView => {
     const background = s.dock.read(s.ctx.ui);
     const subagents = background.filter((b) => b.kind === "subagent").map((b) => b.title);
     return {
@@ -82,7 +82,7 @@ export default function (pi: ExtensionAPI): void {
       now: Date.now(),
     };
   };
-  const signature = (v: CockpitView) =>
+  const signature = (v: MasterplanView) =>
     JSON.stringify([v.sessionName, planSummary(v.plan), v.primary.label, Math.floor((v.now - v.primary.since) / 1000),
       countsText(v.background), v.background.map((b) => [b.id, Math.floor((v.now - b.since) / 1000)])]);
 
@@ -106,7 +106,7 @@ export default function (pi: ExtensionAPI): void {
     s.wrap = undefined;
     s.sidebarActive = false;
     try {
-      warnOnce(s.ctx, `Cockpit sidebar unavailable (${reason}); using the bar`);
+      warnOnce(s.ctx, `Masterplan sidebar unavailable (${reason}); using the bar`);
     } catch {
       // ctx may be stale
     }
@@ -199,7 +199,7 @@ export default function (pi: ExtensionAPI): void {
   // Shortcuts are registered once per extension load; handlers act on the current session's state.
   const keys = loadConfig().config;
   pi.registerShortcut(keys.toggleSidebarKey as KeyId, {
-    description: "Toggle cockpit sidebar (bar: expand)",
+    description: "Toggle masterplan sidebar (bar: expand)",
     handler: () => {
       const s = ui;
       if (!s) return;
@@ -210,7 +210,7 @@ export default function (pi: ExtensionAPI): void {
   });
   pi.registerShortcut(keys.sessionsKey as KeyId, { description: "Open sessions", handler: openSessions });
 
-  pi.registerCommand("cockpit-sessions", {
+  pi.registerCommand("masterplan-sessions", {
     description: "Open the sessions list",
     handler: async (_args, ctx) => {
       const s = ui;
@@ -241,7 +241,7 @@ export default function (pi: ExtensionAPI): void {
     lastInput = undefined;
     named = false;
     stop();
-    let config: CockpitConfig;
+    let config: MasterplanConfig;
     let warnings: string[] = [];
     try {
       ({ config, warnings } = loadConfig());

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DEFAULT_CONFIG, loadConfig } from "../src/config.ts";
 
 function file(content: string): string {
-  const p = join(mkdtempSync(join(tmpdir(), "cockpit-")), "c.json");
+  const p = join(mkdtempSync(join(tmpdir(), "masterplan-")), "c.json");
   writeFileSync(p, content);
   return p;
 }

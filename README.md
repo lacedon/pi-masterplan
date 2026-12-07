@@ -1,4 +1,4 @@
-# pi-sidebar-cockpit
+# pi-masterplan
 
 A Pi coding agent package that shows, at a glance and without reading the transcript, what the current session is about, the plan and its progress, what Pi is doing right now, and the other sessions of the project. It also makes blocking dialogs visually distinct from the main context.
 
@@ -16,7 +16,7 @@ A Pi coding agent package that shows, at a glance and without reading the transc
 
 ![Steps 1 to 3 done, step 4 running](screenshots/03.png)
 
-**Sessions list** (`alt+o`, the `[ Sessions alt+o ]` button, or `/cockpit-sessions`): this project's sessions, newest first, with the current one marked `●`.
+**Sessions list** (`alt+o`, the `[ Sessions alt+o ]` button, or `/masterplan-sessions`): this project's sessions, newest first, with the current one marked `●`.
 
 ![Sessions modal](screenshots/04.png)
 
@@ -61,7 +61,7 @@ pi-power-pack is not required. Without it the plan shows `no plan`, no sub-agent
 
 ## Configuration
 
-File: `~/.pi/agent/pi-sidebar-cockpit.json`. A missing file or missing keys use defaults; invalid values are ignored with one warning.
+File: `~/.pi/agent/pi-masterplan.json`. A missing file or missing keys use defaults; invalid values are ignored with one warning.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -76,7 +76,7 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json`. A missing file or missing keys use 
 | `dimSidebarOnDialog` | `true` | Dim sidebar together with the main area under a dialog |
 | `namingModel` | unset | `provider/model-id` for session naming; unset = truncate, no LLM |
 
-Archive state is stored in `~/.pi/agent/pi-sidebar-cockpit.state.json`.
+Archive state is stored in `~/.pi/agent/pi-masterplan.state.json`.
 
 ## Keybindings
 
@@ -85,7 +85,7 @@ Archive state is stored in `~/.pi/agent/pi-sidebar-cockpit.state.json`.
 | `alt+s` (`toggleSidebarKey`) | Show/hide sidebar, or collapse/expand bar |
 | `alt+o` (`sessionsKey`) | Open sessions modal |
 
-The sessions modal can also be opened with the `/cockpit-sessions` command.
+The sessions modal can also be opened with the `/masterplan-sessions` command.
 
 Inside the sessions modal:
 
@@ -110,4 +110,4 @@ It starts real Pi in a PTY with temporary agent/session dirs (no LLM calls), che
 
 ## Design
 
-See [docs/specs/2026-12-04-pi-sidebar-cockpit-design.md](docs/specs/2026-12-04-pi-sidebar-cockpit-design.md).
+See [docs/specs/2026-12-04-pi-masterplan-design.md](docs/specs/2026-12-04-pi-masterplan-design.md).

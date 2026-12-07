@@ -4,19 +4,19 @@ import type { DockItem } from "../dock.ts";
 import { formatElapsed } from "../format.ts";
 import { planLines, planSummary, type PlanTask } from "../plan.ts";
 
-export interface CockpitView {
+export interface MasterplanView {
   sessionName: string;
   plan: PlanTask[] | undefined;
   primary: { label: string; since: number };
   background: DockItem[];
   now: number;
 }
-export type ViewSource = () => CockpitView;
+export type ViewSource = () => MasterplanView;
 
 const cut = (s: string, w: number) => truncateToWidth(s, Math.max(0, w), "…");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export function sessionSection(view: CockpitView, width: number, theme: Theme, maxLines = 1): string[] {
+export function sessionSection(view: MasterplanView, width: number, theme: Theme, maxLines = 1): string[] {
   const name = view.sessionName.trim();
   if (!name) return [theme.fg("muted", cut("New session", width))];
   if (maxLines <= 1) return [theme.fg("accent", cut(name, width))];
@@ -29,7 +29,7 @@ export function sessionSection(view: CockpitView, width: number, theme: Theme, m
 
 const GLYPH_COLOR = { "✓": "success", "▸": "accent", "○": "dim", "✗": "warning" } as const;
 
-export function planSection(view: CockpitView, width: number, theme: Theme, maxLines: number): string[] {
+export function planSection(view: MasterplanView, width: number, theme: Theme, maxLines: number): string[] {
   if (maxLines <= 1) return [theme.fg("muted", cut(planSummary(view.plan), width))];
   const lines = planLines(view.plan, maxLines);
   if (!lines.length) return [theme.fg("dim", "no plan")];
@@ -46,7 +46,7 @@ export function countsText(items: DockItem[]): string {
 }
 
 // line 0: "<label> <elapsed>", line 1 (only when items exist): counts
-export function statusSection(view: CockpitView, width: number, theme: Theme): string[] {
+export function statusSection(view: MasterplanView, width: number, theme: Theme): string[] {
   const out = [theme.fg("warning", cut(`${view.primary.label} ${formatElapsed(view.now - view.primary.since)}`, width))];
   const counts = countsText(view.background);
   if (counts) out.push(theme.fg("muted", cut(counts, width)));
@@ -54,7 +54,7 @@ export function statusSection(view: CockpitView, width: number, theme: Theme): s
 }
 
 // one line per item; when they don't fit the last line is "+N more" (N = items not shown)
-export function backgroundLines(view: CockpitView, width: number, theme: Theme, maxLines: number): string[] {
+export function backgroundLines(view: MasterplanView, width: number, theme: Theme, maxLines: number): string[] {
   const items = view.background;
   const shown = items.length <= maxLines ? items : items.slice(0, Math.max(0, maxLines - 1));
   const lines = shown.map((i) => {

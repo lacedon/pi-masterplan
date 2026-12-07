@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth, type Component, type TuiMouseEvent, type TuiMouseEventResult } from "@earendil-works/pi-tui";
-import { backgroundLines, countsText, planSection, sessionSection, statusSection, type CockpitView, type ViewSource } from "./sections.ts";
+import { backgroundLines, countsText, planSection, sessionSection, statusSection, type MasterplanView, type ViewSource } from "./sections.ts";
 
 const MAX_EXTRA = 2;
 const FULL_BUTTON_MIN_WIDTH = 60;
@@ -36,9 +36,9 @@ export class BarComponent implements Component {
     const t = this.theme;
     const border = (s: string) => t.fg("dim", s);
     const inner = Math.max(0, width - 4);
-    let view: CockpitView | undefined;
+    let view: MasterplanView | undefined;
     const get = () => (view ??= this.source()); // a throwing source is retried (and fails) per segment
-    const seg = (fn: (v: CockpitView) => string[] | string): string[] => {
+    const seg = (fn: (v: MasterplanView) => string[] | string): string[] => {
       try {
         const r = fn(get());
         return typeof r === "string" ? [r] : r;

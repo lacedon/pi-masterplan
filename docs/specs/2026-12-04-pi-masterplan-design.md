@@ -1,4 +1,4 @@
-# pi-sidebar-cockpit — Design
+# pi-masterplan — Design
 
 Status: approved; updated after spikes (docs/spikes/2026-12-04-spike-findings.md)
 Date: 2026-12-04
@@ -34,14 +34,14 @@ And make blocking dialogs visually distinct from the main context.
 
 ## 3. Packaging
 
-- Standalone Pi package `pi-sidebar-cockpit`, own GitHub repo, installed with `pi install`.
+- Standalone Pi package `pi-masterplan`, own GitHub repo, installed with `pi install`.
 - TypeScript, one extension entry point.
 - **No hard dependency on pi-power-pack.** When pi-power-pack is absent: plan shows "no plan", no sub-agent/terminal lines, and only built-in prompts get dialog styling.
 - Only TUI mode renders UI. In `rpc`/`json`/`print` modes the extension does nothing except automatic session naming.
 
 ## 4. Configuration
 
-File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Missing file or missing keys use defaults. Invalid values are ignored with a one-time `notify` warning (each distinct warning once per Pi process, also across `/reload` and session switches).
+File: `~/.pi/agent/pi-masterplan.json` (resolved via `getAgentDir()`). Missing file or missing keys use defaults. Invalid values are ignored with a one-time `notify` warning (each distinct warning once per Pi process, also across `/reload` and session switches).
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -56,7 +56,7 @@ File: `~/.pi/agent/pi-sidebar-cockpit.json` (resolved via `getAgentDir()`). Miss
 | `dimSidebarOnDialog` | `true` | Dim sidebar together with the main area under a dialog |
 | `namingModel` | unset | `provider/model-id` for session naming; unset = truncate, no LLM |
 
-State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<sessionId>": "<ISO date>" } }`. Writes are atomic (per-process temp file `<file>.<pid>.tmp` + rename) and re-read the file first, so archive changes from several Pi processes are merged. A corrupt file is treated as empty and backed up as `.bak` (the warning says when the backup could not be written).
+State file: `~/.pi/agent/pi-masterplan.state.json` — `{ "archived": { "<sessionId>": "<ISO date>" } }`. Writes are atomic (per-process temp file `<file>.<pid>.tmp` + rename) and re-read the file first, so archive changes from several Pi processes are merged. A corrupt file is treated as empty and backed up as `.bak` (the warning says when the backup could not be written).
 
 ## 5. Layout
 

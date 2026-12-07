@@ -1,6 +1,6 @@
-# pi-sidebar-cockpit — Spike findings
+# pi-masterplan — Spike findings
 
-Date: 2026-12-04 · Pi 1.8.0 · pi-power-pack 0.11.3 · Spec: `docs/specs/2026-12-04-pi-sidebar-cockpit-design.md` §11
+Date: 2026-12-04 · Pi 1.8.0 · pi-power-pack 0.11.3 · Spec: `docs/specs/2026-12-04-pi-masterplan-design.md` §11
 
 Paths below are relative to:
 - `PI` = `~/.pi/agent/install/releases/1.8.0/node_modules/@earendil-works/pi-coding-agent/dist`

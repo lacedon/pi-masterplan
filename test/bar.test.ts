@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Text, VStack, MouseRegion, visibleWidth } from "@earendil-works/pi-tui";
 import { BarComponent } from "../src/ui/bar.ts";
-import type { CockpitView } from "../src/ui/sections.ts";
+import type { MasterplanView } from "../src/ui/sections.ts";
 import type { DockItem } from "../src/dock.ts";
 import { createFakeTui } from "./helpers/fake-terminal.ts";
 
 const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s } as never;
 const item = (i: number, kind: DockItem["kind"] = "subagent"): DockItem => ({ id: `${i}`, kind, title: `job${i}`, since: 0 });
-const view = (over: Partial<CockpitView> = {}): CockpitView => ({
+const view = (over: Partial<MasterplanView> = {}): MasterplanView => ({
   sessionName: "My session",
   plan: [
     { id: "1", content: "a", status: "completed" },
@@ -24,7 +24,7 @@ const view = (over: Partial<CockpitView> = {}): CockpitView => ({
   now: 12_000,
   ...over,
 });
-const bar = (v: CockpitView, onClick = () => {}, expanded = false) =>
+const bar = (v: MasterplanView, onClick = () => {}, expanded = false) =>
   new BarComponent(() => v, theme, { sessionsKey: "alt+o", onSessionsClick: onClick, expanded: () => expanded });
 
 test("collapsed bar: 4 lines, name/status/button, plan + counts", () => {

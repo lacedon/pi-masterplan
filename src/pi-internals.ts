@@ -87,7 +87,7 @@ const IMAGE = /\x1b_G|\x1b\]1337;File=/;
 
 /** The object behind Pi's tui reference proxy (or `tui` itself): a temporary method returns its `this`. */
 function realTui(tui: TUI): Patchable | undefined {
-  const key = "__piSidebarCockpitSelf";
+  const key = "__piMasterplanSelf";
   const t = tui as unknown as Record<string, unknown>;
   try {
     t[key] = function (this: unknown) { return this; };

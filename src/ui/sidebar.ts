@@ -1,6 +1,6 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { MouseRegion, truncateToWidth, VStack, type Component } from "@earendil-works/pi-tui";
-import { backgroundLines, planSection, sessionSection, statusSection, type CockpitView, type ViewSource } from "./sections.ts";
+import { backgroundLines, planSection, sessionSection, statusSection, type MasterplanView, type ViewSource } from "./sections.ts";
 
 const SESSION_LINES = 3;
 
@@ -41,8 +41,8 @@ class SidebarBody implements Component {
     }
     const t = this.theme;
     const inner = Math.max(1, width - 3); // 1 left pad, 1 right pad, 1 border column
-    let view: CockpitView | undefined;
-    const seg = (fn: (v: CockpitView) => string[]): string[] => {
+    let view: MasterplanView | undefined;
+    const seg = (fn: (v: MasterplanView) => string[]): string[] => {
       try {
         return fn((view ??= this.source()));
       } catch {

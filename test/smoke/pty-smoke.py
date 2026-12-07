@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compat check: runs real `pi -e .` in a PTY (no LLM calls) and asserts the cockpit renders.
+"""Compat check: runs real `pi -e .` in a PTY (no LLM calls) and asserts the masterplan renders.
 Run after updating Pi: npm run smoke. Exit 0 = pass, 1 = fail."""
 import codecs, json, os, pty, re, select, struct, fcntl, termios, signal, sys, tempfile, time
 
@@ -128,7 +128,7 @@ def write_session(sess, cwd):
 def run(cols, rows, body, config=None, session=False):
     with tempfile.TemporaryDirectory() as agent, tempfile.TemporaryDirectory() as sess:
         if config is not None:
-            with open(os.path.join(agent, "pi-sidebar-cockpit.json"), "w") as f: json.dump(config, f)
+            with open(os.path.join(agent, "pi-masterplan.json"), "w") as f: json.dump(config, f)
         args = ["--session", write_session(sess, os.path.realpath(agent))] if session else []
         pi = Pi(cols, rows, agent, sess, args)
         try:
@@ -147,7 +147,7 @@ def wide(pi):
     ok = reloaded and pi.pump(15, sidebar_ok)
     if not ok: dump(pi)
     check(ok, "after /reload: sidebar rendered exactly once")
-    pi.send("/cockpit-sessions\r")
+    pi.send("/masterplan-sessions\r")
     current = lambda L: any("● smoke hello · current" in l for l in L)
     ok = pi.pump(15, current)
     if not ok: dump(pi)

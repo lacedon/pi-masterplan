@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { Text, VStack, type Component } from "@earendil-works/pi-tui";
 import { SidebarColumn } from "../src/ui/sidebar.ts";
 import { BarComponent } from "../src/ui/bar.ts";
-import { sessionSection, type CockpitView } from "../src/ui/sections.ts";
+import { sessionSection, type MasterplanView } from "../src/ui/sections.ts";
 import { currentRoot, selfCheck, unwrapLayoutRoot, wrapLayoutRoot } from "../src/pi-internals.ts";
 import { createFakeTui } from "./helpers/fake-terminal.ts";
 
 const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s } as never;
-const view = (over: Partial<CockpitView> = {}): CockpitView => ({
+const view = (over: Partial<MasterplanView> = {}): MasterplanView => ({
   sessionName: "",
   plan: [
     { id: "1", content: "first", status: "completed" },
@@ -23,7 +23,7 @@ const view = (over: Partial<CockpitView> = {}): CockpitView => ({
 /** Renders one full-width row of "R" so the screen shows where and how wide the root column is. */
 const probe: Component = { render: (w) => ["R".repeat(w)], invalidate() {} };
 
-function setup(cols = 140, rows = 40, v: CockpitView = view()) {
+function setup(cols = 140, rows = 40, v: MasterplanView = view()) {
   const fake = createFakeTui(cols, rows);
   const root = new VStack([{ component: new Text("", 0, 0), basis: 0, grow: 1, minSize: 0 }, { component: probe, basis: "auto" }]);
   fake.tui.setLayoutRoot(root);
