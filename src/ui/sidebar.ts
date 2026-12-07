@@ -11,6 +11,16 @@ export interface SidebarOptions {
   height: () => number;
   /** called on every frame the sidebar is rendered (visible) */
   onRender?: () => void;
+  /** which terminal edge the sidebar sits on; the border is drawn on the edge facing the transcript */
+  position?: "left" | "right";
+}
+
+/** Pads/cuts a line to `width - 1` columns and adds the border column on the transcript side. */
+function bordered(line: string, width: number, theme: Theme, position: "left" | "right" = "left"): string {
+  if (width < 2) return truncateToWidth(line, width);
+  const bar = theme.fg("border", "│");
+  const body = truncateToWidth(line, width - 1, "", true);
+  return position === "right" ? bar + body : body + bar;
 }
 
 class SidebarBody implements Component {
@@ -30,7 +40,7 @@ class SidebarBody implements Component {
       // never throw into Pi
     }
     const t = this.theme;
-    const inner = Math.max(1, width - 2);
+    const inner = Math.max(1, width - 3); // 1 left pad, 1 right pad, 1 border column
     let view: CockpitView | undefined;
     const seg = (fn: (v: CockpitView) => string[]): string[] => {
       try {
@@ -44,19 +54,22 @@ class SidebarBody implements Component {
     // body height = column height - 1 button row; 2 blank separator rows
     const planMax = Math.max(1, this.opts.height() - 1 - session.length - status.length - 2);
     const plan = seg((v) => planSection(v, inner, t, Math.max(2, planMax)).slice(0, planMax));
-    return [...session, "", ...plan, "", ...status].map((l) => truncateToWidth(" " + l, width));
+    const lines = [...session, "", ...plan, "", ...status];
+    // body height = column height - 1 button row; pad so the border runs the full height
+    while (lines.length < this.opts.height() - 1) lines.push("");
+    return lines.map((l) => bordered(" " + l, width, t, this.opts.position));
   }
 
   invalidate(): void {}
 }
 
-/** Left column: sections on top, `[ Sessions <key> ]` button on the bottom row. */
+/** Sidebar column: sections on top, `[ Sessions <key> ]` button on the bottom row. */
 export class SidebarColumn extends VStack {
   readonly body: SidebarBody;
   constructor(source: ViewSource, theme: Theme, opts: SidebarOptions) {
     const body = new SidebarBody(source, theme, opts);
     const label = theme.fg("accent", ` [ Sessions ${opts.sessionsKey} ]`);
-    const button: Component = { render: (w) => [truncateToWidth(label, w)], invalidate() {} };
+    const button: Component = { render: (w) => [bordered(label, w, theme, opts.position)], invalidate() {} };
     super([
       { component: body, basis: 0, grow: 1, minSize: 0 },
       {

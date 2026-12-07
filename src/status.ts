@@ -1,6 +1,6 @@
-export type PrimaryKind = "dialog" | "tool" | "thinking" | "question" | "idle";
+export type PrimaryKind = "dialog" | "tool" | "thinking" | "subagent" | "question" | "idle";
 
-const LABELS = { dialog: "Waiting for you", question: "Waiting for you", thinking: "Thinking", idle: "Done" };
+const LABELS = { dialog: "Waiting for you", question: "Waiting for you", thinking: "Thinking", idle: "Done" } as const;
 
 /** Guess at an open question: the last non-empty line ends with "?" (markdown emphasis and spaces ignored). */
 export function endsWithQuestion(text: string): boolean {
@@ -41,10 +41,14 @@ export class StatusTracker {
     if (i >= 0) this.tools.splice(i, 1);
   }
 
-  primary(dialogOpen: boolean): { kind: PrimaryKind; label: string; since: number } {
-    this.touch(dialogOpen ? "dialog" : this.base());
+  /** `subagents`: titles of running sub-agents; they become the primary state only when the agent itself is idle. */
+  primary(dialogOpen: boolean, subagents: readonly string[] = []): { kind: PrimaryKind; label: string; since: number } {
+    const base = this.base();
+    this.touch(dialogOpen ? "dialog" : subagents.length && (base === "idle" || base === "question") ? "subagent" : base);
     const kind = this.kind;
-    const label = kind === "tool" ? `Running ${this.tools[this.tools.length - 1]}` : LABELS[kind];
+    const label = kind === "tool" ? `Running ${this.tools[this.tools.length - 1]}`
+      : kind === "subagent" ? `Running ${subagents[0]}${subagents.length > 1 ? ` +${subagents.length - 1}` : ""}`
+      : LABELS[kind];
     return { kind, label, since: this.since };
   }
 

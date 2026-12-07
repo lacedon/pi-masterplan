@@ -71,13 +71,17 @@ export default function (pi: ExtensionAPI): void {
     }
   };
 
-  const view = (s: UiState): CockpitView => ({
-    sessionName: pi.getSessionName() ?? "",
-    plan: readPlan(s.ctx.sessionManager.getBranch()),
-    primary: s.status.primary(s.dialogs.isOpen()),
-    background: s.dock.read(s.ctx.ui),
-    now: Date.now(),
-  });
+  const view = (s: UiState): CockpitView => {
+    const background = s.dock.read(s.ctx.ui);
+    const subagents = background.filter((b) => b.kind === "subagent").map((b) => b.title);
+    return {
+      sessionName: pi.getSessionName() ?? "",
+      plan: readPlan(s.ctx.sessionManager.getBranch()),
+      primary: s.status.primary(s.dialogs.isOpen(), subagents),
+      background,
+      now: Date.now(),
+    };
+  };
   const signature = (v: CockpitView) =>
     JSON.stringify([v.sessionName, planSummary(v.plan), v.primary.label, Math.floor((v.now - v.primary.since) / 1000),
       countsText(v.background), v.background.map((b) => [b.id, Math.floor((v.now - b.since) / 1000)])]);
@@ -127,6 +131,7 @@ export default function (pi: ExtensionAPI): void {
       sessionsKey: s.config.sessionsKey,
       onSessionsClick: openSessions,
       height: () => tui.terminal.rows,
+      position: s.config.sidebarPosition,
       // first frame with the sidebar drawn: check the screen once the frame is written
       onRender: () => {
         if (!s.checkPending) return;

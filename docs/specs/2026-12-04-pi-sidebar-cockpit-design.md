@@ -69,6 +69,7 @@ State file: `~/.pi/agent/pi-sidebar-cockpit.state.json` — `{ "archived": { "<s
 - Fullscreen only. The plugin wraps Pi's layout root (read from the TUI's set layout root `layoutRoot`, the single non-public touch point; no root set → fallback) in an `HStack` and renders Pi's main content at width `min(terminal - sidebarWidth, transcriptMaxWidth)` and draws the sidebar at the `sidebarPosition` edge.
 - `right` (default): `| transcript (≤ cap) | empty | sidebar |` — the sidebar is pinned to the terminal's right edge; extra space sits between transcript and sidebar.
 - `left`: `| sidebar | transcript (≤ cap) | empty |` — extra space stays empty on the right.
+- A one-column `│` border (theme `border` colour) runs the full height on the sidebar edge facing the transcript.
 - Sidebar hidden via toggle: transcript still capped at `transcriptMaxWidth`.
 - `layout: bar` in fullscreen uses the same wrap with the sidebar never visible, so the cap applies regardless of layout (no self-check; a failed wrap just means no cap). Regular mode: no cap.
 - Terminal narrower than `sidebarMinTerminalWidth`: the bar layout is used automatically until the terminal is wide enough again (layout entry `visible(viewport)`, no resize listener).
@@ -122,8 +123,9 @@ Primary state, highest priority first:
 1. `Waiting for you` — a blocking dialog (modal, `ask_user`) is open.
 2. `Running <tool>` — tool name only, no arguments.
 3. `Thinking` — model is generating/reasoning.
-4. `Waiting for you` — turn ended with an open question. Pi has no signal for this, so it is a guess: the last non-empty line of the run's final assistant message ends with `?`.
-5. `Done` — turn ended, nothing awaits the user.
+4. `Running <sub-agent>` — the agent's own turn ended but sub-agents are still running (`Running <first title> +N` for several). From the activity dock; absent without pi-power-pack.
+5. `Waiting for you` — turn ended with an open question. Pi has no signal for this, so it is a guess: the last non-empty line of the run's final assistant message ends with `?`.
+6. `Done` — turn ended, nothing awaits the user.
 
 Background lines (from the activity dock, if present):
 

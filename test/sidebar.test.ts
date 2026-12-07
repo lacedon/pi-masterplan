@@ -42,7 +42,7 @@ test("wrap at 140: sidebar in cols 0–31, root at col 32 with width 108", () =>
   const s = screen();
   assert.equal(s.length, 40);
   assert.ok(s.some((l) => l.slice(0, 32).includes("New session")));
-  assert.equal(s[39].slice(0, 32).trim(), "[ Sessions alt+o ]");
+  assert.equal(s[39].slice(0, 31).trim(), "[ Sessions alt+o ]");
   const r = rootRow();
   assert.equal(r.indexOf("R"), 32);
   assert.equal(r.trimEnd().length - 32, 108);
@@ -173,7 +173,7 @@ function setupRight(cols: number, rows = 40) {
   const root = new VStack([{ component: new Text("", 0, 0), basis: 0, grow: 1, minSize: 0 }, { component: probe, basis: "auto" }]);
   fake.tui.setLayoutRoot(root);
   let visible = true;
-  const sidebar = new SidebarColumn(() => view(), theme, { sessionsKey: "alt+o", onSessionsClick: () => {}, height: () => fake.tui.terminal.rows });
+  const sidebar = new SidebarColumn(() => view(), theme, { sessionsKey: "alt+o", onSessionsClick: () => {}, height: () => fake.tui.terminal.rows, position: "right" });
   const handle = wrapLayoutRoot(fake.tui, sidebar, { sidebarWidth: 32, maxWidth: 120, minTerminalWidth: 100, isVisible: () => visible, position: "right" });
   fake.tui.start();
   const rootRow = () => fake.screen().find((l) => l.includes("R"))!;
@@ -188,7 +188,7 @@ test("right at 200: root cols 0–119, empty 120–167, sidebar pinned to cols 1
   const s = screen();
   for (const l of s) assert.equal(l.slice(120, 168).trim(), "");
   assert.ok(s.some((l) => l.slice(168).includes("New session")));
-  assert.equal(s[39].slice(168).trim(), "[ Sessions alt+o ]");
+  assert.equal(s[39].slice(169).trim(), "[ Sessions alt+o ]");
   assert.equal(selfCheck(tui, 32, "right"), true);
   assert.equal(selfCheck(tui, 32, "left"), false);
 });
@@ -197,8 +197,8 @@ test("right at 140: root cols 0–107, sidebar cols 108–139", () => {
   const { screen, rootRow } = setupRight(140);
   const r = rootRow();
   assert.equal(r.slice(0, 108), "R".repeat(108));
-  assert.equal(r[108], " ");
-  assert.equal(screen()[39].slice(108).trim(), "[ Sessions alt+o ]");
+  assert.equal(r[108], "│"); // sidebar border
+  assert.equal(screen()[39].slice(109).trim(), "[ Sessions alt+o ]");
 });
 
 test("right, toggled off: root at col 0 capped at 120, nothing on the right", () => {
@@ -207,4 +207,14 @@ test("right, toggled off: root at col 0 capped at 120, nothing on the right", ()
   tui.requestRender(true);
   assert.equal(rootRow().trimEnd().length, 120);
   for (const l of screen()) assert.equal(l.slice(120).trim(), "");
+});
+
+test("border: left sidebar has │ in its last column on every row", () => {
+  const { screen } = setup(140);
+  for (const l of screen()) assert.equal(l[31], "│", JSON.stringify(l));
+});
+
+test("border: right sidebar has │ in its first column on every row", () => {
+  const { screen } = setupRight(200);
+  for (const l of screen()) assert.equal(l[168], "│", JSON.stringify(l));
 });

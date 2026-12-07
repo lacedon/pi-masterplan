@@ -70,3 +70,19 @@ test("lastAssistantText: text parts of the last assistant message", () => {
   assert.equal(lastAssistantText([{ role: "user", content: "x" }]), "");
   assert.equal(lastAssistantText([null, 3]), "");
 });
+
+test("idle while sub-agents run: Running <first title> (+N); dialog wins; own work wins", () => {
+  let t = 0;
+  const s = new StatusTracker(() => t);
+  t = 5;
+  assert.deepEqual(s.primary(false, ["explore-auth"]), { kind: "subagent", label: "Running explore-auth", since: 5 });
+  assert.equal(s.primary(false, ["a", "b", "c"]).label, "Running a +2");
+  s.agentEnd(true);
+  assert.equal(s.primary(false, ["a"]).label, "Running a");
+  assert.equal(s.primary(true, ["a"]).label, "Waiting for you");
+  s.agentStart();
+  assert.equal(s.primary(false, ["a"]).label, "Thinking");
+  s.agentEnd();
+  t = 9;
+  assert.deepEqual(s.primary(false, []), { kind: "idle", label: "Done", since: 9 });
+});
