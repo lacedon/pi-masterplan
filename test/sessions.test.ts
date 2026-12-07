@@ -38,3 +38,25 @@ test("deleteSessionFile unlink fallback (no real trash)", async () => {
   assert.equal(existsSync(f), false);
   await assert.rejects(deleteSessionFile(f, "definitely-not-a-command-xyz"));
 });
+
+test("sub-agent sessions follow their parent, newest first, with depth; orphans stay top-level", () => {
+  const list = [
+    s("p1", 1), s("p2", 10),
+    s("k1", 2, { parentSessionPath: "/p/p1" }), s("k2", 3, { parentSessionPath: "/p/p1" }),
+    s("g1", 4, { parentSessionPath: "/p/k1" }),
+    s("o", 5, { parentSessionPath: "/p/gone" }),
+  ];
+  const rows = buildRows(list, opts({ currentId: "", isArchived: () => false }));
+  assert.deepEqual(rows.map((r) => [r.id, r.depth]), [["p1", 0], ["k1", 1], ["g1", 2], ["k2", 1], ["o", 0], ["p2", 0]]);
+});
+
+test("children of a hidden (archived) parent become top-level", () => {
+  const list = [s("p", 1), s("k", 2, { parentSessionPath: "/p/p" })];
+  const rows = buildRows(list, opts({ currentId: "", isArchived: (id: string) => id === "p" }));
+  assert.deepEqual(rows.map((r) => [r.id, r.depth]), [["k", 0]]);
+});
+
+test("parent cycle does not loop", () => {
+  const list = [s("x", 1, { parentSessionPath: "/p/y" }), s("y", 2, { parentSessionPath: "/p/x" })];
+  assert.equal(buildRows(list, opts({ currentId: "", isArchived: () => false })).length, 2);
+});

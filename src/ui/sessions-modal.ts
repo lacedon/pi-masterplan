@@ -95,7 +95,8 @@ export class SessionsModal implements Component {
     const start = Math.max(0, Math.min(this.sel - MAX_VISIBLE + 1, this.rows.length - MAX_VISIBLE));
     this.rows.slice(start, start + MAX_VISIBLE).forEach((r, i) => {
       const flags = (r.current ? " · current" : "") + (r.archived ? " · archived" : "");
-      const text = r.current ? `● ${r.title}${flags}` : `${r.title}${flags} · ${r.ago} · ${r.messageCount} msgs`;
+      const indent = r.depth > 0 ? `${" ".repeat(2 * r.depth - 1)}↳ ` : ""; // sub-agent / forked sessions
+      const text = indent + (r.current ? `● ${r.title}${flags}` : `${r.title}${flags} · ${r.ago} · ${r.messageCount} msgs`);
       const s = `${start + i === this.sel ? "▸" : " "} ${text}`;
       out.push(line(start + i === this.sel ? theme.bold(s) : s));
     });

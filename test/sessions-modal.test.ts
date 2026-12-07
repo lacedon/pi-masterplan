@@ -8,7 +8,7 @@ const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s } as ne
 const ids: Record<string, string> = { "tui.select.up": "up", "tui.select.down": "down", "tui.select.confirm": "enter", "tui.select.cancel": "escape" };
 const keybindings = { matches: (d: string, id: string) => !!ids[id] && matchesKey(d, ids[id] as never) } as never;
 const row = (id: string, over: Partial<SessionRow> = {}): SessionRow =>
-  ({ id, path: `/p/${id}`, title: `t-${id}`, ago: "5m", messageCount: 12, current: false, archived: false, ...over });
+  ({ id, path: `/p/${id}`, title: `t-${id}`, ago: "5m", messageCount: 12, current: false, archived: false, depth: 0, ...over });
 
 function setup(rows: SessionRow[], archivedRows: SessionRow[] = []) {
   const log = { done: [] as ModalResult[], notify: [] as string[], deleted: [] as string[], archived: [] as [string, boolean][], removed: [] as string[], loads: [] as boolean[] };
@@ -114,4 +114,13 @@ test("down on an empty list does not stick: after reload enter switches to the f
   m.handleInput("h"); await m.ready;
   m.handleInput("\r");
   assert.deepEqual(log.done, [{ action: "switch", path: "/p/a" }]);
+});
+
+test("child sessions are indented under their parent with ↳", async () => {
+  const { m, text } = setup([row("p"), row("k", { depth: 1, title: "subagent: step-1" }), row("g", { depth: 2, title: "nested" })]);
+  await m.ready;
+  const t = text(70);
+  assert.match(t, /▸ t-p · 5m/);
+  assert.match(t, /   ↳ subagent: step-1 · 5m/);
+  assert.match(t, /     ↳ nested · 5m/);
 });
