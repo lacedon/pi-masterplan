@@ -4,6 +4,26 @@ A Pi coding agent package that shows, at a glance and without reading the transc
 
 > **Status: implemented (0.1.0).** Needs Pi 1.8.x. The sidebar, transcript cap and dialog styling work only in Pi's default `fullscreen` mode; in `regular` mode you get the bar and a one-time notice. Dialog styling and the sidebar rely on Pi 1.8.x internals.
 
+## Screenshots
+
+**Plan in progress, two sub-agents running in parallel.** The sidebar on the right shows the session name, the plan from `task_list` (`▸` in progress, `○` pending) and the live status `Running step-2 +1` with one line per sub-agent.
+
+![Two sub-agents running in parallel](screenshots/01.png)
+
+**Plan advancing.** Finished steps are ticked (`✓`) while the next sub-agent runs.
+
+![Steps 1 and 2 done, step 3 running](screenshots/02.png)
+
+![Steps 1 to 3 done, step 4 running](screenshots/03.png)
+
+**Sessions list** (`alt+o`, the `[ Sessions alt+o ]` button, or `/cockpit-sessions`): this project's sessions, newest first, with the current one marked `●`.
+
+![Sessions modal](screenshots/04.png)
+
+**All done.** Every step is ticked and the status is `Done` with its timer.
+
+![Plan finished, status Done](screenshots/05.png)
+
 ## Features
 
 - **Two layouts** showing the same information:
