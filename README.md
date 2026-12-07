@@ -41,7 +41,7 @@ Only TUI mode renders UI. In `rpc`/`json`/`print` modes only automatic session n
 ## Installation
 
 ```sh
-pi install git:github.com/lacedon/pi-sidebar-cockpit
+pi install git:github.com/lacedon/pi-masterplan
 ```
 
 ## Fullscreen vs regular mode
